@@ -171,7 +171,7 @@ function phone(dt) {
 // ---- things the simulation reports
 function note(n) { $('note').hidden = !n; noteLeft = 10; if (n) { $('note-title').textContent = n[0]; $('note-body').textContent = n[1]; } }
 function react(e) {
-  if (e.type === 'chunk') { fx.flakes(e.x, e.y, 16, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.3); sound.chunk(); shake = Math.max(shake, 0.5); }
+  if (e.type === 'chunk') { fx.flakes(e.x, e.y, 16, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.3); sound.chunk(); if (shake < 0.2) input.shake(0.25, 0.5, 185); shake = Math.max(shake, 0.25); }
   if (e.type === 'gave') { sound.give(e.n); shake = Math.max(shake, 0.35 + e.n * 0.13); for (const [x, y] of strips.edges(e.s, e.s.at)) fx.flakes(x, y, 4 + e.n * 3, 9, paint.colourAt(sim.depthAt(x, y), x, y), 1.5, 1.2 + e.n * 0.2); }
   if (e.type === 'torn') { const s = e.s; if (grab === s) { grab = null; tension = 0; prev = null; sound.pull(0, 0); } sound.torn(); zoom = -0.1; shake = Math.max(shake, 1.7); input.shake(1, 1, 320); pulse('money'); for (let a = 10; a < s.len; a += 24) for (const [x, y] of strips.edges(s, a)) fx.flakes(x, y, 3, 8, paint.colourAt(sim.depthAt(x, y), x, y), 1.7, 1.5); }
   if (e.type === 'found') { const big = e.big || e.v >= Math.max(20, sim.money - e.v); loot.loose(e); if (e.big) sound.jackpot(); else sound.found(C.BILLS.indexOf(e.v) >> 1); if (big) { shake = Math.max(shake, 0.8); mouth.setFromMatrixPosition(cam.matrixWorld).add(dir.clone().multiplyScalar(0.7)); fx.cash(mouth, e.v, dir.clone().negate().setY(0.3), true); } gain(e.v, big); fx.flakes(e.x, e.y, 10, 14, paint.colourAt(e.d, e.x, e.y), 1.3); pulse('money'); shake = Math.max(shake, 0.25); }
