@@ -10,7 +10,7 @@ const picture = C.picture = (w, h, draw) => { const c = document.createElement('
 const rand = (a, b) => a + Math.random() * (b - a);
 
 C.Room = class Room {
-  constructor(scene) { this.scene = scene; this.blocks = []; this.shell(); this.props(); C.weld(scene, [this.bulb]); this.trolley = this.makeTrolley(); this.lights(); }
+  constructor(scene) { this.scene = scene; this.blocks = []; this.shell(); this.props(); C.weld(scene); this.trolley = this.makeTrolley(); this.lights(); }
 
   shell() {
     const s = this.scene, wall = std('#e6e3da', 0.92, { shadowSide: T.FrontSide }), white = std('#f4efe4', 0.7, { shadowSide: T.FrontSide }), { x: X, z: Z, y: Y } = ROOM, side = X - WIDE / 2;
@@ -53,8 +53,7 @@ C.Room = class Room {
     box(s, 0.52, 0.44, 0.44, card('KITCHEN'), 2.3, 0.22, 4.7).rotation.y = 0.15; box(s, 0.42, 0.36, 0.4, card('MISC'), 2.32, 0.62, 4.72).rotation.y = -0.2; box(s, 0.46, 0.4, 0.42, card('MISC 2'), 2.28, 0.2, 4.12).rotation.y = -0.1; block(2.3, 4.45, 0.7, 1.1);
     // radiator
     const rad = std('#e6e0d2', 0.5); for (let i = 0; i < 11; i++) box(s, 0.09, 0.56, 0.075, rad, 2.6, 0.38, 1.45 + i * 0.1); block(2.6, 1.95, 0.25, 1.2);
-    // bulb
-    cyl(s, 0.006, 0.006, 0.62, std('#222'), 0.2, ROOM.y - 0.31, 2.7, 6); cyl(s, 0.022, 0.028, 0.07, std('#2a2623'), 0.2, ROOM.y - 0.64, 2.7, 12); this.bulb = add(s, new T.SphereGeometry(0.05, 20, 14), new T.MeshBasicMaterial({ color: '#fff0c4' }), 0.2, ROOM.y - 0.71, 2.7, false);
+    C.decorate(s, this.blocks);
     // The tunnel. Every two metres somebody has propped up the ceiling and hung a lamp.
     const many = (geo, mat, n, at) => { const o = new T.InstancedMesh(geo, mat, n), m = new T.Matrix4(); for (let i = 0; i < n; i++) o.setMatrixAt(i, at(m, i)); o.count = 0; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; s.add(o); return o; }, wood = std('#ffffff', 0.85, { map: picture(64, 512, (g, w, h) => { g.fillStyle = '#a9743f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 46; i++) { g.strokeStyle = i % 2 ? '#8f5d2e88' : '#c28c5288'; g.lineWidth = rand(0.6, 2.4); const x = rand(0, w); g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + rand(-7, 7), h * 0.3, x + rand(-7, 7), h * 0.7, x + rand(-5, 5), h); g.stroke(); } g.fillStyle = '#5d3a1b'; for (let i = 0; i < 3; i++) { g.beginPath(); g.ellipse(rand(12, 52), rand(30, h - 30), 5, 9, 0, 0, 7); g.fill(); } }) }), z = i => -0.8 - i * 2;
     this.frames = [many(new T.BoxGeometry(0.1, TALL - 0.1, 0.12), wood, 100, (m, i) => m.makeRotationZ((i * 37 % 9 - 4) * 0.004).setPosition((i % 2 ? 1 : -1) * (WIDE / 2 - 0.05), TALL / 2 - 0.05, z(i >> 1))), many(new T.BoxGeometry(0.11, WIDE, 0.13), wood, 50, (m, i) => m.makeRotationZ(Math.PI / 2 + (i * 53 % 7 - 3) * 0.003).setPosition(0, TALL - 0.055, z(i)))]; this.frames[0].per = 2;
@@ -84,8 +83,7 @@ C.Room = class Room {
     [['#2b6fb3', -0.85], ['#c4674c', -0.66]].forEach(([c, x]) => { const r = add(t, new T.TorusGeometry(0.045, 0.02, 10, 22), std(c, 0.7), x, 0.845, 0.08); r.rotation.x = Math.PI / 2; }); cyl(t, 0.04, 0.034, 0.1, std('#f4f0e6', 0.4), 0.72, 0.875, 0.06); box(t, 0.5, 0.26, 0.3, std('#8c3b22', 0.7), -0.6, 0.36, 0);
     const r = this.radio = new T.Group(); r.position.set(0.32, 0.225, 0.06); r.visible = false; t.add(r); box(r, 0.46, 0.2, 0.12, std('#c9ced2', 0.35, { metalness: 0.4 }), 0, 0.1, 0); box(r, 0.2, 0.05, 0.004, std('#1b1d20', 0.4), 0, 0.15, 0.062); this.cones = [-1, 1].map(k => { cyl(r, 0.07, 0.07, 0.008, std('#26292d', 0.6), k * 0.15, 0.085, 0.062, 28).rotation.x = Math.PI / 2; const c = cyl(r, 0.05, 0.03, 0.014, std('#5a6066', 0.5), k * 0.15, 0.085, 0.068, 24); c.rotation.x = Math.PI / 2; return c; }); this.bars = Array.from({ length: 9 }, (_, i) => box(r, 0.014, 0.034, 0.003, new T.MeshBasicMaterial({ color: i < 5 ? '#4be08a' : i < 7 ? '#ffd21f' : '#ff4a36' }), -0.076 + i * 0.019, 0.15, 0.065, false)); const ear = add(r, new T.TorusGeometry(0.16, 0.009, 8, 26, Math.PI), metal, 0, 0.2, 0); ear.scale.y = 0.42; cyl(r, 0.0025, 0.0025, 0.3, metal, 0.19, 0.33, -0.03, 6).rotation.z = -0.4;
     this.dog = new C.Dog(); this.dog.g.position.set(1.36, 0.825, 0); t.add(this.dog.g);
-    // clamp lamp
-    box(t, 0.025, 0.1, 0.025, metal, -0.2, 2.18, -0.12); const shade = cyl(t, 0.045, 0.1, 0.12, std('#d9a22b', 0.5, { side: T.DoubleSide }), -0.2, 2.215, -0.02, 20, true); shade.rotation.x = -0.5; this.lamp = new T.PointLight('#ffe6bd', 0.75, 8, 1.2); this.lamp.position.set(0.1, 2.1, 0.95); t.add(this.lamp);
+    C.clampLamp(t, -1.1, 1.92, -0.15); this.lamp = new T.PointLight('#ffe6bd', 0.75, 8, 1.2); this.lamp.position.set(0.1, 2.1, 0.95); t.add(this.lamp);
     return C.weld(t, [this.cards, this.radio, this.cones, this.bars, this.dog.g]);
   }
 
@@ -96,9 +94,9 @@ C.Room = class Room {
   drawCard(card, sim, hover) {
     const { id, u, tex } = card.userData, g = tex.g, W = 448, H = 336, cost = sim.cost(id), done = cost === Infinity, can = sim.money >= cost, level = sim.levels[id], next = C.TOOLS[Math.min(C.TOOLS.length - 1, sim.tool + 1)];
     const visible = id === 'tool' ? true : level > 0 || u.show(sim), key = [visible, done, can, level, sim.tool, hover, C.key?.('throw'), C.key?.('radio')].join(); card.visible = visible; if (card.userData.key === key) return; card.userData.key = key;
-    g.fillStyle = can || done ? '#fffdf8' : '#e6dcc9'; g.fillRect(0, 0, W, H); g.fillStyle = u.colour; g.fillRect(0, 0, W, 78); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = `600 34px ${FONT}`; g.fillText(id === 'tool' ? 'Next tool' : id === 'bucket' ? 'Carry it in' : level ? `Level ${level}` : 'New', 22, 51); if (id === 'tool') { g.textAlign = 'right'; g.fillText(`${C.short(C.needles(C.TOOLS.indexOf(next)))} needles`, W - 20, 51); g.textAlign = 'left'; }
+    g.fillStyle = can || done ? '#fffdf8' : '#e6dcc9'; g.fillRect(0, 0, W, H); g.fillStyle = u.colour; g.fillRect(0, 0, W, 78); g.textBaseline = 'alphabetic'; g.textAlign = 'left'; g.fillStyle = '#ffffff'; g.font = `600 34px ${FONT}`; g.fillText(id === 'tool' ? 'Next tool' : id === 'bucket' ? 'Carry it in' : level ? `Level ${level}` : 'New', 22, 51); if (id === 'tool') { g.textAlign = 'right'; g.fillText(`${C.power(C.needles(C.TOOLS.indexOf(next)))} needle power`, W - 20, 51); g.textAlign = 'left'; }
     g.fillStyle = '#241a12'; const name = id === 'tool' ? next.name : u.title?.(Math.min(u.max, level + 1)) ?? u.name; g.font = `700 ${name.length > 14 ? 54 : id === 'tool' ? 66 : 60}px ${FONT}`; g.fillText(name, 20, 143); g.font = `600 40px ${FONT}`; g.fillStyle = '#403325';
-    let line = '', y = 192; for (const w of (id === 'tool' ? next.blurb : u.text(done ? level : level + 1)).split(' ')) { if (g.measureText(line + w).width > W - 44) { g.fillText(line, 22, y); y += 42; line = ''; } line += w + ' '; } g.fillText(line, 22, y); const joke = id === 'tool' || done ? '' : u.say[level % u.say.length];
+    let line = '', y = 192; for (const w of (id === 'tool' ? next.blurb : u.text(done ? level : level + 1, done)).split(' ')) { if (g.measureText(line + w).width > W - 44) { g.fillText(line, 22, y); y += 42; line = ''; } line += w + ' '; } g.fillText(line, 22, y); const joke = id === 'tool' || done ? '' : u.say[level % u.say.length];
     const price = done ? 'Sold out' : C.money(cost); g.font = `700 50px ${FONT}`; const pw = g.measureText(price).width + 36; g.fillStyle = done ? '#e6dcc9' : can ? '#2b6fb3' : '#cdbd9f'; g.beginPath(); g.roundRect(W - pw - 18, H - 80, pw, 62, 8); g.fill(); g.fillStyle = can && !done ? '#fff' : '#4d3f31'; g.fillText(price, W - pw, H - 32);
     if (joke) { g.font = `italic 600 33px ${FONT}`; g.fillStyle = '#5f4b36'; const rows = ['']; for (const w of joke.split(' ')) { if (g.measureText(rows.at(-1) + w).width > W - pw - 58) rows.push(''); rows[rows.length - 1] += w + ' '; } rows.slice(0, 3).forEach((r, i, a) => g.fillText(r, 22, H - 26 - (a.length - 1 - i) * 31)); }
     if (hover) { g.strokeStyle = can ? '#2b6fb3' : '#8a7a62'; g.lineWidth = 12; g.strokeRect(6, 6, W - 12, H - 12); } tex.needsUpdate = true;
