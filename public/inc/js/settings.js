@@ -30,13 +30,13 @@ C.SETTINGS = [
     { id: 'raw', name: 'Ignore mouse acceleration', ...yes, def: false },
     { id: 'invert', name: 'Invert up and down', ...yes, def: false },
     { id: 'toggle', name: 'Click once to keep scraping', ...yes, def: false, note: 'Click again to stop. Easier on the hand.' },
-    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['radio', 'Change the radio'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key' })),
+    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['radio', 'Change the radio'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key' })),
   ] },
   { tab: 'Controller', rows: [
     { id: 'padSens', name: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
     { id: 'padInvert', name: 'Invert up and down', ...yes, def: false },
     { id: 'rumble', name: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.1, def: 0.7, show: pct },
-    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change the radio', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
+    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Crouch', 'B'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change the radio', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
   ] },
   { tab: 'Game', rows: [
     { id: 'shake', name: 'Screen shake', type: 'slider', min: 0, max: 1, step: 0.1, def: 1, show: pct },
@@ -48,7 +48,7 @@ C.SETTINGS = [
     { id: 'help', name: 'Dale helps', ...yes, def: false, note: 'Makes no difference.' },
   ] },
 ];
-const KEYDEF = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', use: 'KeyE', throw: 'KeyF', radio: 'KeyR', pause: 'KeyP' };
+const KEYDEF = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', crouch: 'KeyC', use: 'KeyE', throw: 'KeyF', radio: 'KeyR', pause: 'KeyP' };
 const DEF = {}; for (const t of C.SETTINGS) for (const r of t.rows) if (r.type === 'key') DEF[r.id] = KEYDEF[r.id.slice(4)]; else if (r.def !== undefined) DEF[r.id] = r.def; if (!D) DEF.full = false;
 const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', CapsLock: 'Caps Lock' };
 C.keyName = code => NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');

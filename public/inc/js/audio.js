@@ -102,11 +102,12 @@ C.Sound = class Sound {
   curio() { this.play('crinkle', 0.3); [0, 7, 12, 16, 19].forEach((n, i) => this.key(n, 0.24, i * 0.085)); this.bell(12, 0.14, 0.42); this.bell(19, 0.09, 0.55); }
   jackpot() { this.play('note', 0.5); this.play('pour', 0.6, { when: 0.12 }); for (let i = 0; i < 9; i++) this.key(NICE(i), 0.27, 0.08 + i * 0.075); for (const n of [0, 4, 7]) this.tuned('pad4', n, 0.12, 0.5); this.bell(12, 0.16, 0.76); this.bell(16, 0.12, 0.86); this.coins(14); this.bark(0.95); }
   coins(n) { const many = Math.min(20, n); for (let i = 0; i < many; i++) this.tuned('coin', NICE(i % 9) - 9, 0.17 * (1 - 0.5 * i / many), 0.28 + i * 0.052 + Math.random() * 0.012); if (n > 15) this.play('pour', 0.3, { when: 0.34, low: 3400 }); }
-  // The dog pays. rank: 0 for small change, 1 for a hundred million. cough: it leaves him, over the burp. pocket: one piece reaches you, the i-th. The last one rings the till.
-  cough(notes, rank) { for (let i = 0; i < Math.min(8, notes); i++) this.play('note', 0.34, { when: 0.06 + i * 0.055, rate: 0.9 + i * 0.04, vary: 0.08, pan: (Math.random() - 0.5) * 0.6 }); if (notes) this.play('pour', 0.4 + rank * 0.5, { when: 0.1, secs: 0.6 + rank * 1.4, rate: 1.12 - rank * 0.2, vary: 0.04 }); }
-  pocket(paper, i, last, rank) {
-    if (!this.ctx) return; const t = this.ctx.currentTime, soon = t - (this.last.pocket ?? -9) < 0.03; if (soon && !last) return; this.last.pocket = t;
-    if (paper) this.play('note', 0.36, { rate: 0.92 + Math.min(0.5, i * 0.02), vary: 0.05, pan: (Math.random() - 0.5) * 0.4 }); if (!paper || i % 2) this.tuned('coin', NICE(Math.min(i, 14) % 10) - 7, paper ? 0.24 : 0.46);
+  // The dog pays. spill: the whole stream, for as long as it lasts. rank: 0 for small change, 1 for a hundred million. plop: one piece leaves him. pocket: one reaches you. far: 0 for the first and 1 for the last, and the notes climb with it. The last one rings the till.
+  spill(secs, rank) { this.play('pour', 0.3 + rank * 0.45, { secs: Math.max(0.5, secs + 0.35), rate: 1.12 - rank * 0.2, vary: 0.04 }); }
+  plop(last, rank) { if (!this.ctx) return; const t = this.ctx.currentTime; if (last) { this.play('blister', 0.75, { rate: 0.62, vary: 0.04 }); this.play('thump', 0.4 + rank * 0.4, { rate: 0.9 }); return; } if (t - (this.last.plop ?? -9) < 0.045) return; this.last.plop = t; this.play('blister', 0.2, { rate: 1.25, vary: 0.2, secs: 0.09, low: 3000 }); }
+  pocket(kind, far, last, rank) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, gap = t - (this.last.pocket ?? -9); if (gap < 0.04 && !last) return; this.last.pocket = t; const k = Math.min(1, 0.62 + gap * 5), paper = kind !== 'coin'; this.pays = (this.pays ?? 0) + 1; // the faster they come, the softer each one
+    if (paper) this.play('note', (kind === 'bundle' ? 0.34 : 0.28) * k, { rate: (kind === 'bundle' ? 0.8 : 0.95) + far * 0.3, vary: 0.05, pan: (Math.random() - 0.5) * 0.4 }); if (!paper || this.pays % 2) this.tuned('coin', NICE(Math.round(far * 10)) - 7, (paper ? 0.26 : 0.42) * k); if (kind === 'bundle' && this.pays % 2) this.play('thump', 0.2 * k, { rate: 1.4, vary: 0.1, secs: 0.12 });
     if (last) { const k = this.often('till', 1.5); this.play('till', (0.62 + rank * 0.35) * k, { when: 0.05, vary: 0.02 }); [0, 7, 12, 16, 19].slice(0, 2 + Math.round(rank * 5)).forEach((n, j) => this.key(n, 0.24 * k, 0.07 + j * 0.06)); if (rank > 0.3) this.bell(12, 0.14 * k, 0.3); if (rank > 0.6) { this.bell(19, 0.11 * k, 0.4); this.play('deep', 0.5 * k, { when: 0.05 }); } }
   }
   buy(big) { this.play('till', big ? 0.5 : 0.34, { vary: 0.03 }); (big ? [0, 4, 7, 12] : [7, 12]).forEach((n, i) => this.key(n, 0.24, 0.05 + i * 0.07)); if (big) { this.play('thump', 0.45, { rate: 0.9 }); this.bell(12, 0.13, 0.3); for (const n of [0, 7]) this.tuned('pad4', n, 0.09, 0.05); } }
@@ -163,5 +164,5 @@ C.Sound = class Sound {
   }
   heard(s) { return (s.from + this.ctx.currentTime - s.since) % s.k.buffer.duration; }
 };
-for (const k of ['bark', 'whine', 'munch', 'burp', 'bigBurp', 'snore', 'sneeze', 'howl', 'lick']) { const f = C.Sound.prototype[k]; C.Sound.prototype[k] = function (...a) { if (!this.ctx) return; const was = this.out; this.out = this.bus.dog; try { f.apply(this, a); } finally { this.out = was; } }; } // these have their own volume
+for (const k of ['bark', 'whine', 'munch', 'plop', 'burp', 'bigBurp', 'snore', 'sneeze', 'howl', 'lick']) { const f = C.Sound.prototype[k]; C.Sound.prototype[k] = function (...a) { if (!this.ctx) return; const was = this.out; this.out = this.bus.dog; try { f.apply(this, a); } finally { this.out = was; } }; } // these have their own volume
 }

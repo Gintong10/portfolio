@@ -44,7 +44,7 @@ C.TEXTS = [
   gary(930000, 'sign it. i want to open a small cafe'),
   gary(985000, 'put me down as a reference. say im tall'),
 
-  on('fed', 1, G, 'why did ur dog just burp money'),
+  on('fed', 1, G, 'why did that money come out of THAT end of ur dog'),
   on('fed', 40, 'Unknown number', 'woof'),
   on('pets', 8, 'Unknown number', 'woof (nice)'),
   on('pets', 60, 'Unknown number', 'that is enough. actually it is not'),

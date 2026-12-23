@@ -17,6 +17,38 @@ C.hugeArt = () => art.huge ??= C.picture(1920, 816, g => { g.scale(3, 3); face(g
 // The largest bill that would sensibly be part of an amount.
 C.billFor = amount => C.BILLS.filter(v => v <= Math.max(1, amount / 2)).at(-1);
 
+// ---- money you can pile up or throw: a coin, a bill, and a bundle with a paper band. Each is one shape and one material, so a heap of them can be welded.
+const keep = {}, uvs = (g, from, list) => { const u = g.attributes.uv; list.forEach(([x, y], i) => u.setXY(from + i, x, y)); };
+C.cash = {
+  coin: (round = 20) => keep[`coin${round}`] ??= (() => { const g = new T.CylinderGeometry(0.031, 0.031, 0.0075, round), side = (round + 1) * 2, u = g.attributes.uv; for (let i = 0; i < side; i++) u.setXY(i, 0.02, 0.02); // the rim takes its colour from the corner of the picture
+    if (keep.coin20) return { g, m: keep.coin20.m }; const map = C.picture(160, 160, (c, w) => { c.fillStyle = '#e0a21c'; c.fillRect(0, 0, w, w); const disc = (r, f) => { c.fillStyle = f; c.beginPath(); c.arc(w / 2, w / 2, r, 0, 7); c.fill(); }; disc(80, '#ffd21a'); disc(66, '#c08a00'); disc(61, '#ffc800'); C.drawDog(c, w / 2, w / 2 - 2, 38, { body: false, fur: '#ffe25a', patch: '#c08a00', muzzle: '#ffd62e', collar: '#c08a00', ink: '#8a5a08' }); });
+    return { g, m: C.std('#ffffff', 0.32, { map, metalness: 0.1, emissive: '#6b5200', emissiveIntensity: 0.3 }) }; })(),
+  bill: v => keep[`bill${v}`] ??= { g: keep.flat ??= (() => { const g = new T.PlaneGeometry(0.2, 0.085, 6, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, Math.sin(p.getX(i) * 26) * 0.007); g.computeVertexNormals(); return g; })(), m: C.std('#ffffff', 0.8, { side: T.DoubleSide, map: C.billArt(v) }) },
+  bundle: v => keep[`bundle${v}`] ??= { g: keep.brick ??= (() => { const g = new T.BoxGeometry(0.2, 0.05, 0.085), q = (y0, y1) => [[0, y1], [1, y1], [0, y0], [1, y0]]; // the picture is the bill on top, the long edge under it, and the short edge at the bottom
+      for (const f of [0, 1]) uvs(g, f * 4, q(0.01, 0.13)); for (const f of [2, 3]) uvs(g, f * 4, q(0.34, 1)); for (const f of [4, 5]) uvs(g, f * 4, q(0.17, 0.32)); return g; })(),
+    m: C.std('#ffffff', 0.8, { map: C.picture(640, 412, (c, w, h) => { const edge = (y, b, n) => { c.fillStyle = '#d3e6bd'; c.fillRect(0, y, w, b); for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? '#8fb877' : '#5f8f54'; c.fillRect(0, y + (i + 0.5) * b / n, w, 1.6); } }; c.drawImage(C.billArt(v).image, 0, 0, w, 272); edge(272, 72, 9); edge(344, 68, 9); const band = (y, b) => { c.fillStyle = '#e8b21f'; c.fillRect(w / 2 - 62, y, 124, b); c.fillStyle = '#a8620f'; c.fillRect(w / 2 - 62, y, 6, b); c.fillRect(w / 2 + 56, y, 6, b); }; band(0, 272); band(272, 72); c.fillStyle = '#5a2c06'; c.textAlign = 'center'; c.textBaseline = 'middle'; const t = C.money(v * 100); let z = 62; do c.font = `700 ${z}px "Barlow Condensed", "Arial Narrow", sans-serif`; while (c.measureText(t).width > 106 && (z -= 2) > 14); c.fillText(t, w / 2, 138); }) }) },
+};
+
+// ---- what he is sitting on. All of it is his. t: the trolley, with the dog at x = 1.36 on top of it. The pile stays below the lowest price card, and behind and beside the dog, so it hides neither.
+C.hoard = t => {
+  let seed = 11; const r = (a = 0, b = 1) => { seed = (seed * 16807) % 2147483647; return a + seed / 2147483647 * (b - a); }, put = (k, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, cast = true) => { const m = C.add(t, k.g, k.m, x, y, z, cast); m.rotation.set(rx, ry, rz); m.scale.setScalar(s); return m; };
+  const { bill, bundle } = C.cash, one = (C.cash.coin(), C.cash.coin(11)), coin = () => one, gold = C.std('#d9991a', 0.5, { emissive: '#7a4c00', emissiveIntensity: 0.35 }), some = () => [20, 100, 5000, 1000, 20][r(0, 5) | 0];
+  const stack = (x, y, z, n, v, turn = 0) => { for (let i = 0; i < n; i++) put(bundle(v), x + r(-0.006, 0.006), y + 0.025 + i * 0.05, z + r(-0.006, 0.006), 0, turn + r(-0.07, 0.07)); };
+  const tower = (x, y, z, n) => { for (let i = 0; i < n; i++) put(coin(), x + r(-0.004, 0.004), y + 0.004 + i * 0.0077, z + r(-0.004, 0.004), 0, r(0, 6)); };
+  const heap = (x, y, z, w, d, h, n) => { const b = C.add(t, new T.SphereGeometry(1, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), gold, x, y, z); b.scale.set(w * 0.94, h * 0.9, d * 0.94); for (let i = 0; i < n; i++) { const a = r(0, 6.283), q = Math.sqrt(r()), up = Math.sqrt(Math.max(0, 1 - q * q)), lean = Math.min(1.1, q * h / Math.min(w, d) * 0.9); put(coin(), x + Math.cos(a) * q * w, y + 0.005 + up * h * 0.92, z + Math.sin(a) * q * d, Math.sin(a) * lean + r(-0.3, 0.3), r(0, 6), -Math.cos(a) * lean + r(-0.3, 0.3)); } };
+  // behind him, against the wall, up to his ears
+  [[1.14, 8, 5000], [1.35, 11, 1000], [1.56, 10, 100], [1.77, 24, 20]].forEach(([x, n, v], i) => stack(x, i === 3 ? 0 : 0.83, -0.235, n, v));
+  // on the shelf: a heap on each side, towers of coins, and what has rolled out in front
+  heap(0.98, 0.828, 0.03, 0.13, 0.13, 0.12, 90); heap(1.67, 0.828, 0.05, 0.1, 0.14, 0.14, 70); put(bundle(1000), 1.0, 0.96, 0.02, 0.1, 0.4, -0.12); put(bundle(5000), 1.68, 0.985, 0.03, -0.1, 1.1, 0.1); stack(0.76, 0.83, 0.06, 2, 20, 0.12); tower(1.1, 0.83, 0.165, 9); tower(0.86, 0.83, 0.15, 6); tower(1.6, 0.83, 0.17, 7); for (let i = 0; i < 22; i++) put(coin(), r(0.9, 1.65), 0.834 + r(0, 0.006), r(0.13, 0.195), r(-0.06, 0.06), r(0, 6), r(-0.06, 0.06));
+  // the shelf below, packed
+  for (let i = 0; i < 5; i++) { stack(0.68 + i * 0.212, 0.23, 0.12, [6, 9, 8, 10, 7][i], [100, 20, 1000, 100, 20][i]); stack(0.68 + i * 0.212, 0.23, 0.02, [8, 10, 10, 10, 9][i], some()); }
+  // and a crate of it on the floor at the end, because he ran out of shelf
+  const wood = C.std('#b9803f', 0.9), X = 1.97; for (const z of [-0.21, 0.21]) for (let i = 0; i < 3; i++) C.box(t, 0.46, 0.13, 0.02, wood, X, 0.09 + i * 0.15, z); for (const x of [-0.22, 0.22]) for (let i = 0; i < 3; i++) C.box(t, 0.02, 0.13, 0.42, wood, X + x, 0.09 + i * 0.15, 0); C.box(t, 0.44, 0.04, 0.4, wood, X, 0.03, 0);
+  heap(X, 0.36, 0, 0.21, 0.19, 0.24, 120); for (const [x, y, z, a, b, c, v] of [[-0.06, 0.6, -0.02, 0.25, 0.5, 0.2, 1000], [0.08, 0.58, 0.08, 0.5, -0.4, -0.3, 5000], [-0.09, 0.55, 0.12, 0.7, 0.2, 0.15, 100], [0.1, 0.57, -0.09, -0.4, 0.9, -0.35, 20], [0, 0.66, 0.01, 0.1, -0.7, 0.08, 5000], [-0.02, 0.71, -0.03, -0.12, 0.3, -0.1, 1000], [0.03, 0.76, 0, 0.08, 1.2, 0.05, 100]]) put(bundle(v), X + x, y, z, a, b, c);
+  // the floor
+  heap(1.62, 0, 0.31, 0.22, 0.14, 0.15, 90); heap(1.02, 0, 0.3, 0.17, 0.12, 0.1, 60); stack(1.31, 0, 0.31, 5, 5000, 0.2); stack(0.76, 0, 0.31, 3, 100, -0.25); stack(2.0, 0, 0.32, 4, 1000, 0.15); put(bundle(20), 0.53, 0.026, 0.34, 0, -0.5); put(bundle(1000), 1.33, 0.276, 0.31, 0, 0.7); put(bundle(20), 1.6, 0.17, 0.31, 0.15, -0.6, 0.1); put(bundle(100), 1.04, 0.12, 0.3, -0.1, 0.5, 0.12); for (let i = 0; i < 40; i++) put(coin(), r(0.6, 2.2), 0.005 + r(0, 0.004), 0.24 + r() ** 1.6 * 0.42, 0, r(0, 6), 0, 1, false); for (let i = 0; i < 12; i++) put(bill(some()), r(0.6, 2.2), 0.012 + i * 0.0008, 0.27 + r() ** 1.4 * 0.45, -Math.PI / 2, 0, r(0, 6), 1, false);
+};
+
 const GEO = new T.PlaneGeometry(C.BILL.w * CELL, C.BILL.h * CELL, 6, 2), THING = new T.PlaneGeometry(C.CURIO.w * CELL, C.CURIO.h * CELL, 4, 4), HUGE = new T.PlaneGeometry(C.HUGE.w * CELL, C.HUGE.h * CELL, 24, 10), pic = l => (l.k ? C.curioArt(l.k) : l.huge ? C.hugeArt() : C.billArt(l.v)), shape = l => (l.k ? THING : l.huge ? HUGE : GEO);
 C.Loot = class Loot {
   constructor(scene, paint, sim) { Object.assign(this, { scene, paint, sim, buried: new Map(), found: [] }); this.q = new T.Quaternion(); this.v = new T.Vector3(); }
