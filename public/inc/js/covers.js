@@ -160,7 +160,7 @@ function application() { // the thing under a million coats of paint
   const field = (label, value, x, y, w) => { words(label, x, y, 17, '#555a63', body, 'left', 'bold'); g.fillStyle = ink; g.fillRect(x, y + 44, w, 2); if (value) words(value, x + 8, y + 36, 32, pen, HAND, 'left', 'bold'); };
   g.fillStyle = '#fff2a8'; g.fillRect(76, 198, 540, 46); field('Full name', '', 76, 192, 540); words('whatever they call you', 330, 234, 20, '#7d5c00', body, 'left', 'italic');
   field('Position applied for', 'Painter', 650, 192, 260); field('Start date', 'Before dates', 944, 192, 260);
-  field('Address', 'Inside the wall, 100 metres in', 76, 268, 540); field('Desired salary', 'Flakes', 650, 268, 260); field('Phone', 'Just knock', 944, 268, 260);
+  field('Address', 'Inside the wall, 300 metres in', 76, 268, 540); field('Desired salary', 'Flakes', 650, 268, 260); field('Phone', 'Just knock', 944, 268, 260);
   words('Employment history', 76, 364, 25, ink, body, 'left', '900');
   const rows = [['Dates', 'Employer', 'Position', 'Reason for leaving'], ['Ice Age', 'This wall', 'A Gary', 'Did not leave'], ['1340', 'This wall', 'A Gary', 'Snails'], ['1973', 'This wall', 'A Gary', 'Small cafe'], ['2026 to', 'This wall', '', '']];
   const cols = [76, 256, 416, 540, 772]; rows.forEach((r, i) => { const y = 380 + i * 43; if (!i) fill('#e4e6ea', 76, y, 696, 43); g.strokeStyle = ink; g.lineWidth = 1.5; r.forEach((t, k) => { g.strokeRect(cols[k], y, cols[k + 1] - cols[k], 43); i ? words(t, cols[k] + 10, y + 31, 26, pen, HAND, 'left', 'bold') : words(t, cols[k] + 10, y + 28, 18, ink, body, 'left', 'bold'); }); });

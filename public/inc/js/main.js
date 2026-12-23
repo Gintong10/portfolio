@@ -17,7 +17,7 @@ C.start = async function () {
 if (!gl) return C.loading.fail(globalThis.desktop ? 'This game needs a graphics card that can run WebGL 2. Updating the graphics driver usually fixes this.' : 'This game needs WebGL2, which this browser has turned off. Try a current version of Chrome, Firefox, Edge or Safari.');
 gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.CustomToneMapping; gl.toneMappingExposure = 1; gl.autoClear = false;
 scene = new T.Scene(); cam = new T.PerspectiveCamera(66, 1, 0.03, 130); scene.background = new T.Color('#1a1411'); scene.fog = new T.FogExp2('#2a1c14', 0.012); cam.rotation.order = 'YXZ';
-const at = C.loading.at, paint = new C.Paint(sim); await at(0.62); const room = new C.Room(scene); await at(0.7); const hands = new C.Hands(); await at(0.78); const fx = new C.Fx(scene, paint, sim); scene.add(paint.group); const loot = new C.Loot(scene, paint, sim), props = new C.Props(scene, paint, sim, room, fx), strips = new C.Strips(scene, paint, sim, fx);
+const at = C.loading.at, paint = new C.Paint(sim); await at(0.62); const room = new C.Room(scene); await at(0.7); const hands = new C.Hands(); await at(0.78); const fx = new C.Fx(scene, paint, sim), bots = []; scene.add(paint.group); const loot = new C.Loot(scene, paint, sim), props = new C.Props(scene, paint, sim, room, fx), strips = new C.Strips(scene, paint, sim, fx);
 paint.gl = gl; const shade = new C.Shade(gl, room.sun); scene.onBeforeRender = (_, s, c) => { paint.see(c, gl.domElement.height); shade.look(s, c); };
 const head = new T.SpotLight('#fff3df', 0, 30, 0.95, 0.9, 0.75); scene.add(head, head.target);
 const me = { x: 0.35, z: 2.75, y: 0, vy: 0, yaw: 0, pitch: -0.05, walk: 0, vx: 0, vz: 0 }, turn = new T.Vector2();
@@ -50,7 +50,7 @@ function title() { playing = false; $('hud').hidden = true; stage(true); documen
 
 // ---- the title scene: the dog, sitting in a tunnel that is not yours yet
 const star = new C.Dog(), OFF = 60, DEEP = 230000; star.g.position.set(OFF + 0.6, 0, -10.2); star.g.visible = false; scene.add(star.g); let posing = false;
-function stage(on) { if (posing === on) return; posing = on; paint.pose(on ? DEEP : null, OFF); star.g.visible = on; for (const o of [room.trolley, fx.mesh]) o.visible = !on; $('note').style.visibility = ''; }
+function stage(on) { if (posing === on) return; posing = on; paint.pose(on ? DEEP : null, OFF); star.g.visible = on; for (const o of [room.trolley, fx.mesh, ...bots]) o.visible = !on; $('note').style.visibility = ''; }
 star.onBurp = () => sound.burp();
 
 // ---- settings take effect at once, behind the menu
@@ -78,7 +78,7 @@ const squeezeOrUse = () => { if (target) use(); };
 input.onPress = i => { sound.start(); if (!playing) { if (i === 0) menu.press(); if (i === 1) menu.back(); if (i === 4) menu.turn(-1); if (i === 5) menu.turn(1); if (i === 9 && menu.kind === 'pause') menu.act.resume(); return; } if (i === 7 || i === 2) squeeze(); if (i === 5 || i === 6) toss(); if (i === 3) tune(); if (i === 9) pause(); };
 input.onLift = i => { if (i === 7 || i === 2) letGo(); }; input.onNav = (x, y) => menu.nav(x, y); input.onLost = pause;
 addEventListener('pagehide', () => { if (playing || menu.kind === 'pause') store.save(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (playing) store.save(); sound.scrape(sim.tool, 0, false); } });
-function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; hands.pouring = 0; Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
+function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; hands.pouring = 0; bots.splice(0).forEach(b => scene.remove(b)); Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
 
 // ---- using things
 const mouth = new T.Vector3(), LIP = new T.Vector3(0.05, 0.08, -0.04); let owed = 0, burped = true;
@@ -92,7 +92,7 @@ function use() {
     const dog = room.dog; if (sim.bucket < 0.5) { dog.stroke(); sim.stats.pets++; input.shake(0.2, 0.5, 90); return sound.whine(); }
     const mix = hands.recent, c = mix.length ? [0, 1, 2].map(i => mix.reduce((s, q) => s + q[i], 0) / mix.length) : null, n = Math.min(1600, 8 * sim.bucket ** 0.45), heft = (n / 1600) ** 0.6, secs = 0.45 + 1.25 * heft; // the more there is, the more you see and the longer it pours
     fx.feed(n, secs, heft, mix); hands.pour(sim.bucket, secs); sound.munch(secs, heft); input.shake(0.2 + heft * 0.3, 0.5, 90 + heft * 900); const { got, big } = sim.pour(); owed += got; burped = false; dog.eat(c, big, secs, heft); return; }
-  if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; const big = id === 'tool' || id === 'bucket'; sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
+  if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; const big = id === 'tool' || id === 'bucket'; if (id === 'tool') fresh = true; sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
 }
 function toss() { if (sim.throwCan()) { sound.toss(); const d = new T.Vector3(); cam.getWorldDirection(d); fx.can(cam.position, d); } else if (sim.levels.strip) sound.clunk(); }
 const label = id => id === 'tool' ? [sim.gear.name, `${C.power(C.needles(sim.tool))} needle power. ${sim.gear.blurb}.`] : [sim.vessel.name, `${sim.capacity >= 1e9 ? 'Holds everything.' : `Holds ${whole(sim.capacity)} flakes.`} ${sim.vessel.blurb}.`];
@@ -112,7 +112,7 @@ function tug(dt) {
   crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7, speed ? 0.7 : 0); }
 }
 let gained = 0, gainLeft = 0; function gain(v, big, huge) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = huge ? 3.4 : big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${huge ? '$' + Math.round(gained).toLocaleString('en-US') : C.money(gained)}`; e.className = huge ? 'big huge' : big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
-const hooks = { pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
+room.outside.sound = k => sound[k](); const hooks = { land: k => { if (now - (hooks.landed ?? -1) > 0.05) { hooks.landed = now; sound.land(k); } }, pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
 
 // ---- walking. Paint is solid until you have dug it out.
 const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * RADIUS, Math.sin(i * Math.PI / 4) * RADIUS]);
@@ -143,19 +143,40 @@ function aim() {
 
 let held = [0, 0]; // where the tool is. It follows the crosshair only as fast as you can scrape
 function scrape(dt, wall) {
-  let working = false, removed = 0; contact = fx.pull = null; if (!wall) { prev = null; return 0; }
+  let working = false, removed = 0; contact = fx.pull = null; if (!wall) { prev = null; sim.rest(); return 0; }
   if (sim.phase === 'end') { contact = wall.p.clone().applyMatrix4(cam.matrixWorldInverse); return false; }
   const t = sim.gear, on = press && armed && sim.canScrape && !sim.full;
   if (on && prev) { const dx = wall.cx - held[0], dy = wall.cy - held[1], k = Math.min(1, sim.pace * dt / (Math.hypot(dx, dy) || 1)); held[0] += dx * k; held[1] += dy * k; } else held = [wall.cx, wall.cy];
   if (on) phase += dt * 13.8 * sim.speed; const a = on ? t.swing : 0, x = held[0] + Math.sin(phase) * a, y = held[1] + Math.cos(phase * 0.5) * a * 0.3;
   if (on) { working = true; const d = sim.depthAt(x, y); if (prev && Math.hypot(x - prev[0], y - prev[1]) < 170) removed = sim.stroke(prev[0], prev[1], x, y); removed += sim.hold(x, y, dt); const went = prev ? Math.min(1, Math.hypot(x - prev[0], y - prev[1]) / dt / (t.swing * 13.8 * sim.speed + 60)) : 0; prev = [x, y]; if (CRIES[t.id] && (honk -= dt) < 0) { const [f, a, b] = CRIES[t.id]; honk = a + Math.random() * b; sound[f](); } moved = Math.min(1, t.swing / 40 + 0.3) * (0.3 + 0.7 * went) * (0.62 + 0.38 * Math.min(1, sim.speed)); // you can hear every stroke
-    if (removed) { const c = paint.colourAt(d, x, y); debt = Math.min(14, debt + removed * C.ERAS[sim.era].hard / (sim.power * sim.half * Math.max(sim.half, 20)) * 7); if (debt >= 1) { fx.flakes(x, y, debt, sim.half * 0.7, c, Math.min(3.4, 0.45 + Math.sqrt(t.half) * 0.2)); hands.speck(c, 2); debt = 0; } } }
-  else { prev = null; if (press && sim.full && (clunk -= dt) < 0) { clunk = 0.45; sound.clunk(); pulse('bucket'); } }
+    const turned = Math.floor(phase / Math.PI) !== half; half = Math.floor(phase / Math.PI); if (removed && !t.beat) shed(removed, x, y, d, dt, turned); }
+  else { prev = null; sim.rest(); if (press && sim.full && (clunk -= dt) < 0) { clunk = 0.45; sound.clunk(); pulse('bucket'); } }
   const p = wall.p.clone(); p.x += (x - wall.cx) * CELL; p.y -= (y - wall.cy) * CELL; if (on) p.z = -C.deep(sim.depthAt(held[0], held[1])); if (on && t.id === 'hole') fx.pull = p.clone().setZ(p.z + 0.2); contact = p.applyMatrix4(cam.matrixWorldInverse); return working;
 }
 
+// ---- what comes off. The number on the left of the screen decides how much: every upgrade that makes you stronger makes more of a mess.
+let half = 0, lumps = 0, puffs = 0, fresh = false, best = { t: -1, v: 0 }; const kick = { p: 0, v: 0, r: 0, w: 0, z: 0, u: 0 };
+const mess = () => { const n = 20 * sim.force ** 0.25; return n / (1 + n / 3200); }, stripes = (removed, r) => { const e = C.ERAS[sim.era]; return removed / (r * r * 2.6) / ((e.end - sim.start) / e.bands); }; // stripes: how many colours deep that went
+function shed(removed, x, y, d, dt, turned) { // tools that never stop
+  const t = sim.gear, f = C.FEEL[t.id], c = paint.colourAt(d, x, y), r = sim.half, cut = stripes(removed, r) / dt, k = Math.max(0.6, Math.min(2.2, 0.5 + cut * 0.13)), e = C.ERAS[sim.era], deep = Math.min(0.16, Math.max(0.01, (e.z1 - e.z0) / e.bands * Math.min(3, 0.6 + cut * 0.3)));
+  if (best.t !== sim.tool) best = { t: sim.tool, v: 0 }; best.v = Math.max(best.v * (1 - dt * 0.5), removed / dt); debt = Math.min(200, debt + dt * mess() * Math.max(0.2, Math.sqrt(removed / dt / best.v))); if (debt >= 1) { const n = debt; fx.flakes(x, y, n, r * 0.7, c, Math.min(3.6, 0.45 + Math.sqrt(t.half) * 0.22), 0.8 + k * 0.35); hands.speck(c, Math.min(10, 1 + n * 0.3)); debt = 0; }
+  if (f.lump) { lumps += dt * f.lump * k; if (lumps >= 1) { fx.lump(x, y, lumps | 0, r * 0.6, r * CELL * 0.42, deep, 0.75 + k * 0.25); lumps %= 1; } }
+  if (f.dust) { puffs += dt * f.dust; if (puffs >= 1) { fx.puffs(x, y, puffs | 0, r * 0.5, r * CELL * 1.1, c, 0.7, 0.3); puffs %= 1; } }
+  if (f.spark) fx.spray(x, y, f.spark * dt * k, r * 0.5); if (f.glow) fx.shine(paint.world(x, y), r * CELL * 2 * (1 + f.glow[1]), f.glow[0], 0.3 + f.glow[1] * 0.3);
+  if (f.hum) shake = Math.max(shake, f.hum * k); if (turned && f.tick) { shake = Math.max(shake, f.tick); kick.w += (Math.cos(phase) > 0 ? 1 : -1) * f.tick * 1.1; } if (fresh) leap(x, y, c);
+}
+function blow(e) { // tools that hit
+  const f = C.FEEL[e.id], c = paint.colourAt(e.d, e.x, e.y), cut = stripes(e.removed, e.r), k = Math.max(0.6, Math.min(2, 0.55 + cut * 0.11)), q = C.ERAS[sim.era], deep = Math.min(0.22, Math.max(0.012, (q.z1 - q.z0) / q.bands * Math.min(4, 0.6 + cut * 0.5))), h = f.hit * (0.7 + 0.3 * k), big = Math.min(1.4, h);
+  hands.slam(big); if (!e.removed) return sound.blow(e.id, h * 0.4);
+  fx.flakes(e.x, e.y, mess() * Math.max(0.12, sim.beat) * Math.min(1, 0.5 + cut), e.r * 0.8, c, Math.min(3.6, 0.6 + Math.sqrt(e.r) * 0.22), 0.9 + big * 0.9); hands.speck(c, 2 + big * 7); const n = f.lump * k; fx.lump(e.x, e.y, Math.floor(n + Math.random()), e.r * 0.7, e.r * CELL * 0.4, deep, 0.8 + big * 0.75);
+  const p = f.dust * k; fx.puffs(e.x, e.y, Math.floor(p + Math.random()), e.r * 0.8, e.r * CELL * (0.9 + big * 0.7), c, 0.5 + big * 1.5, 0.28 + big * 0.16); if (f.spark) fx.spray(e.x, e.y, f.spark * k, e.r * 0.4, 0.8 + big * 0.5, e.id === 'needle2'); if (f.glow) fx.shine(paint.world(e.x, e.y), e.r * CELL * 4, f.glow[0], f.glow[1]);
+  shake = Math.max(shake, h * 0.85); kick.v += h * 0.95; kick.w += (Math.random() - 0.5) * h * 0.7; kick.u += h * 1.5; if (h > 0.4) { zoom = Math.min(zoom, -0.035 * h); stop = 0.02 + 0.03 * big; } input.shake(Math.min(1, 0.25 + h * 0.7), Math.min(1, 0.4 + h * 0.5), 70 + h * 170); sound.blow(e.id, h); room.outside.scare(h); if (fresh) leap(e.x, e.y, c);
+}
+let stop = 0; // a big blow holds everything still for a moment
+function leap(x, y, c) { fresh = false; const i = sim.tool / (C.TOOLS.length - 1), r = sim.half; fx.flakes(x, y, 30 + i * 220, r, c, 0.8 + i * 2.6, 1.3 + i * 0.7); if (i > 0.2) { fx.lump(x, y, 4 + i * 34, r * 0.8, r * CELL * 0.5, 0.02 + i * 0.14, 1.2 + i * 0.5); fx.puffs(x, y, 3 + i * 9, r, r * CELL * 1.6, c, 1 + i, 0.4); } shake = Math.max(shake, 0.25 + i * 1.1); kick.v += 0.3 + i * 0.9; zoom = -0.03 - i * 0.05; sound.leap(i); input.shake(0.4 + i * 0.6, 0.6, 160 + i * 200); } // the first bite with a new tool
+
 // ---- the job application. Hold the mouse to write on it, like any pen. It has waited long enough.
-const CRIES = { goose: ['honk', 0.35, 0.9], rex: ['roar', 1.8, 2.6], train: ['toot', 2.4, 3] };
+const CRIES = { goose: ['mutter', 2.5, 5], rex: ['grumble', 5, 7], train: ['toot', 12, 16] }; // what it says, and how many seconds between, at least and on top. These go on for as long as you hold the button, so not often
 const pen = { len: 0, idle: 0, last: null, drawn: 0, hired: 0 }, form = () => paint.cover(C.ERAS.length).t;
 function ink() { const t = form(), g = t.image.getContext('2d'); C.drawInk(g, sim.ink); if (sim.signed) C.drawHired(g); t.needsUpdate = true; }
 function sign(dt, wall) {
@@ -173,6 +194,7 @@ function phone(dt) {
 // ---- things the simulation reports
 function note(n) { $('note').hidden = !n; noteLeft = 10; if (n) { $('note-title').textContent = n[0]; $('note-body').textContent = n[1]; } }
 function react(e) {
+  if (e.type === 'hit') blow(e);
   if (e.type === 'chunk') { fx.flakes(e.x, e.y, 16, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.3); sound.chunk(); if (shake < 0.2) input.shake(0.25, 0.5, 185); shake = Math.max(shake, 0.25); }
   if (e.type === 'gave') { sound.give(e.n); shake = Math.max(shake, 0.35 + e.n * 0.13); for (const [x, y] of strips.edges(e.s, e.s.at)) fx.flakes(x, y, 4 + e.n * 3, 9, paint.colourAt(sim.depthAt(x, y), x, y), 1.5, 1.2 + e.n * 0.2, 0.5); }
   if (e.type === 'torn') { const s = e.s; if (grab === s) { grab = null; tension = 0; prev = null; sound.pull(0, 0); } sound.torn(); zoom = -0.1; shake = Math.max(shake, 1.7); input.shake(1, 1, 320); pulse('bucket'); for (let a = 10; a < s.len; a += 24) for (const [x, y] of strips.edges(s, a)) { const c = paint.colourAt(sim.depthAt(x, y), x, y); fx.flakes(x, y, 6, 12, c, 1.7, 1.5, 0.75); hands.speck(c, 1); } }
@@ -211,17 +233,19 @@ function frame(t) { // draw a little softer while too many frames are late
 }
 const look3 = new T.Vector3(), sees = p => look3.set(p.x - cam.position.x, 0, p.z - cam.position.z).normalize().dot(cam.getWorldDirection(new T.Vector3()).setY(0).normalize()) > 0.35; // roughly: could the player see this?
 function step(dt) {
-  now += dt;
+  if (stop > 0) { stop -= dt; dt *= 0.12; } now += dt;
   if (playing) { if (!locked && (edge.x || edge.y)) look(edge.x * 520 * dt, edge.y * 300 * dt); walk(dt); }
   if (posing) return showroom(dt); const b = S.bob ? 1 : 0, bob = { x: Math.sin(me.walk) * 0.016 * b, y: -Math.abs(Math.cos(me.walk)) * 0.018 * b }; if (shake > jolt + 0.3) input.shake(shake * 0.5, 0.5, 140 + shake * 90); shake = Math.max(0, shake - dt * 2.4); jolt = shake; const j = () => (Math.random() - 0.5) * shake * 0.016 * S.shake;
-  cam.position.set(me.x + Math.cos(me.yaw) * bob.x * 0.7, me.y + EYE + bob.y, me.z - Math.sin(me.yaw) * bob.x * 0.7); cam.rotation.set(me.pitch + j(), me.yaw + j(), 0); cam.updateMatrixWorld();
+  cam.position.set(me.x + Math.cos(me.yaw) * bob.x * 0.7, me.y + EYE + bob.y, me.z - Math.sin(me.yaw) * bob.x * 0.7); for (const [a, b, stiff, soft] of [['p', 'v', 280, 18], ['r', 'w', 240, 16], ['z', 'u', 190, 17]]) { kick[b] += (-kick[a] * stiff - kick[b] * soft) * dt; kick[a] += kick[b] * dt; } const K = Math.min(1.5, S.shake); cam.position.x += Math.sin(me.yaw) * kick.z * K; cam.position.z += Math.cos(me.yaw) * kick.z * K; cam.rotation.set(me.pitch + j() + kick.p * K, me.yaw + j(), kick.r * K); cam.updateMatrixWorld();
   if (grab) tug(dt); let wall = null; if (grab) { target = null; spot = grab; } else wall = aim(); const working = playing && !grab && scrape(dt, wall); if (grab) contact = null;
   zoom += (tension * 0.11 - zoom) * Math.min(1, dt * (grab ? 6 : 8)); const fov = S.fov * (1 - zoom * Math.min(1, S.shake)); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = hands.cam.fov = fov; cam.updateProjectionMatrix(); hands.cam.updateProjectionMatrix(); }
   if (playing) { sim.tick(dt); if ((checkAt -= dt) < 0) { checkAt = 1; feats.check(sim); } stare = target === room.dog.hit ? stare + dt : 0; if (stare > 60) feats.unlock('STARE'); if (working && (buzz -= dt) < 0) { buzz = 0.09; input.shake(sim.gear.powered ? 0.3 : 0.03, sim.gear.powered ? 0.45 : 0.16, 110); } } while (sim.events.length) react(sim.events.shift());
+  while (bots.length < sim.levels.crew) { const b = C.makeBot(bots.length); bots.push(b); scene.add(b); b.position.set(0, 1, 0.1); }
+  const v = new T.Vector3(); sim.crew.forEach((a, i) => { const b = bots[i]; if (!b) return; b.visible = sim.phase !== 'end'; paint.world(a.x, a.y, v); b.position.x = v.x; b.position.y = v.y; b.position.z += (v.z + 0.02 - b.position.z) * Math.min(1, dt * 9); let r = Math.atan2(-a.uy, a.ux) - b.rotation.z; r = Math.atan2(Math.sin(r), Math.cos(r)); b.rotation.z += r * Math.min(1, dt * 8); if (sim.canScrape && Math.random() < 0.2) fx.flakes(a.x + a.ux * 18, a.y + a.uy * 18, 1, 8, paint.colourAt(sim.depthAt(a.x, a.y), a.x, a.y)); });
   if (sim.phase === 'release') for (let i = 0; i < 7; i++) { const x = Math.random() * W, y = Math.random() * H, d = sim.depthAt(x, y); if (d < sim.floor) fx.flakes(x, y, 5, 16, paint.colourAt(d, x, y), 2); }
-  if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working);
+  if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working, phase, sim.speed, sim.force);
   if (playing) { const p = room.trolley.position, on = sim.levels.radio ? station ?? sim.levels.radio : 0, beat = sound.radio(on, Math.max(0, 1 - Math.hypot(me.x - p.x, me.z - p.z) / 9)) || 0; room.radio.visible = sim.levels.radio > 0; room.cones.forEach(c => c.scale.set(1 + beat * 0.16, 1, 1 + beat * 0.16)); room.bars.forEach((l, i) => (l.visible = on > 0 && i < beat * 7 + Math.random() * 3)); }
-  if (burped && owed) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; room.update(dt, sim, target, cam.position); paint.update(dt); cam.localToWorld(hooks.cup.copy(hands.cups[sim.levels.bucket].g.position).add(LIP)); if (fx.flood.visible) room.dog.mouth.getWorldPosition(hooks.mouth); fx.update(dt, hooks); if (fx.landed && (patter -= dt) < 0) { patter = 0.045; sound.patter(Math.min(1, fx.landed / 8)); fx.landed = 0; } props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
+  if (burped && owed) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; room.update(dt, sim, target, cam.position); paint.update(dt); cam.localToWorld(hooks.cup.copy(hands.cups[sim.levels.bucket].g.position).add(LIP)); if (fx.flood.visible) room.dog.mouth.getWorldPosition(hooks.mouth); hooks.eye = cam.position; fx.dim = me.z < -1 ? 0.55 : 0.95; fx.update(dt, hooks); if (fx.landed && (patter -= dt) < 0) { patter = 0.045; sound.patter(Math.min(1, fx.landed / 8), Math.min(1, sim.bucket / sim.capacity)); fx.landed = 0; } props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
   const inside = Math.max(0, Math.min(1, -me.z / 2.5)); head.intensity = 0.25 + inside * 4.6; head.position.copy(cam.position); head.position.y += 0.08; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 2.9 - inside * 1.7; sound.space(playing ? inside * (0.3 + 0.7 * Math.min(1, -me.z / 14)) : 0);
   hands.update(dt, sim, contact, !!working, now, bob, turn); turn.set(0, 0);
   if (playing) { hud(); if (!$('note').hidden && (noteLeft -= dt) < 0) $('note').hidden = true; if (featLeft > 0 && (featLeft -= dt) <= 0) $('feat').hidden = true; if (gainLeft > 0 && (gainLeft -= dt) <= 0) $('gain').hidden = true; } if ((saveAt -= dt) < 0) { saveAt = 10; if (playing) store.soon(); } if (store.packing) store.pack();
@@ -233,7 +257,7 @@ function showroom(dt) {
   star.update(dt, sim, cam.position, false); paint.update(dt); sound.radio(1, 0.12); head.intensity = 4.2; head.position.copy(cam.position); head.position.y += 0.35; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 1.5; gl.clear(); gl.render(scene, cam);
 }
 
-settings.all(); await at(0.86); if (sim.phase === 'end') ink(); if (sim.phase === 'reveal' || (sim.phase === 'end' && !sim.signed)) note(C.NOTES[sim.era]);
+settings.all(); await at(0.86); await Promise.race([sound.ready, new Promise(r => setTimeout(r, 6000))]); if (sim.phase === 'end') ink(); if (sim.phase === 'reveal' || (sim.phase === 'end' && !sim.signed)) note(C.NOTES[sim.era]);
 gl.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); store.save(); setTimeout(() => location.reload(), 900); }); // the graphics driver restarted: save, and start again from the title
 const rehearsed = C.rehearse(scene, loot); for (const g of [[scene, cam], [hands.scene, hands.cam]]) { await (gl.compileAsync ? Promise.race([gl.compileAsync(...g), new Promise(r => setTimeout(r, 6000))]) : gl.compile(...g)); await at(0.93); } // so nothing stutters the first time it appears
 gl.setScissorTest(true); gl.setScissor(0, 0, 1, 1); gl.clear(); gl.render(scene, cam); gl.setScissorTest(false); rehearsed(); // shadows are only got ready by drawing them
@@ -242,6 +266,6 @@ title(); step(0.016); await C.loading.finish(); last = performance.now(); reques
 // For the browser console: coats.give(5000), coats.skip() to finish an era, coats.jump(7) to start any era (0 to 17).
 globalThis.coats = { get density() { return density; }, sim, me, paint, room, props, sound, phone, rip: () => { spot = sim.spots[0]; if (spot) rip(); }, strips, get grab() { return grab; }, fx, loot, hands, cam, gl, play: () => { stage(false); enter(); }, pause, title, menu, settings, feats, input, star, scene, head, step, press: on => { press = on; armed = true; }, give(n) { sim.pay(n); },
   skip() { if (sim.nextEra()) paint.setEra(); note(null); sim.phase = 'release'; sim.releaseT = 0; },
-  jump(k) { if (posing) stage(false); sim.era = k; const d = sim.start; sim.depth.fill(d); sim.sum = d * W * H; sim.exposed = 0; sim.phase = 'scrape'; sim.dirty = true; sim.splashes = []; sim.bury(); paint.setEra(); note(null); me.z = Math.max(-C.deep(d) + 1.3, -98); me.x = 0.2; } };
+  jump(k) { if (posing) stage(false); sim.era = k; const d = sim.start; sim.depth.fill(d); sim.sum = d * W * H; sim.exposed = 0; sim.phase = 'scrape'; sim.dirty = true; sim.splashes = []; sim.bury(); paint.setEra(); note(null); me.z = -C.deep(d) + 1.3; me.x = 0.2; } };
 }
 }

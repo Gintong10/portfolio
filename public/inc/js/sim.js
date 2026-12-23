@@ -39,8 +39,8 @@ C.Sim = class Sim {
     this.era = 0; this.phase = 'scrape'; // scrape, release, reveal, end
     this.money = 0; this.earned = 0; this.bucket = 0; this.time = 0; this.tool = 0;
     this.levels = Object.fromEntries(C.UPGRADES.map(u => [u.id, 0]));
-    this.cooldown = 0; this.releaseT = 0; this.carry = 0; this.luck = 0; this.dir = [1, 0]; this.direct = false;
-    this.splashes = []; this.events = []; this.signed = false; this.ink = []; this.curios ??= []; this.sent = []; this.shifts ??= 0;
+    this.cooldown = 0; this.releaseT = 0; this.carry = 0; this.luck = 0; this.wind = 0.62; this.path = null; this.dir = [1, 0]; this.direct = false;
+    this.splashes = []; this.crew = []; this.events = []; this.signed = false; this.ink = []; this.curios ??= []; this.sent = []; this.shifts ??= 0;
     this.stats = { fed: 0, pets: 0, rips: 0, bills: 0, cans: 0, chunks: 0, burps: 0, huge: 0 }; this.spots = []; this.nextSpot = 40; this.pecker = { x: W / 2, y: H / 2, wait: 2 }; this.goat = { wait: 12, x: W / 2, warned: false }; this.bury();
   }
 
@@ -66,9 +66,12 @@ C.Sim = class Sim {
   get cleared() { return this.exposed / N; }
   get gear() { return C.TOOLS[this.tool]; }
   get power() { return this.gear.power * C.RATE.sharp ** this.levels.sharp; }
-  get half() { return Math.min(260, this.gear.half * (1 + C.RATE.wide * this.levels.wide)); }
+  get half() { return C.widened(this.gear.half, this.levels.wide); }
+  get bite() { return this.power * this.speed * 7; } // what a powered tool takes off in a second, wherever you point it
+  get beat() { return this.gear.beat ? this.gear.beat / Math.min(1.7, Math.max(0.7, (this.speed / 1.4) ** 0.5)) : 0; } // seconds between two hits, for the tools that hit
   get speed() { return (C.RATE.slow + C.RATE.swing * this.levels.swing) * (1 + C.RATE.radio * this.levels.radio); }
   get force() { const t = this.gear; return this.half * this.power * this.speed * (t.teeth ? 0.56 + 0.44 * t.gap : 1) / (1.5 * 1.15 * C.RATE.slow); } // everything you have, in needles
+  get nextForce() { this.tool++; const f = this.force; this.tool--; return f; } // the same, with the next tool
   get pace() { return 560 * this.speed; } // how fast the tool can follow you, in cells a second
   get value() { return (1 + C.RATE.dealer * this.levels.dealer) * (1 + C.RATE.hat * this.levels.hat) * (1 + C.RATE.curio * this.curios.length) * 1.16 ** Math.max(0, this.era - 10); } // very old paint is worth more
   get vessel() { return C.BUCKETS[this.levels.bucket]; }
@@ -132,6 +135,7 @@ C.Sim = class Sim {
 
   stroke(x0, y0, x1, y1) {
     const len = Math.hypot(x1 - x0, y1 - y0); if (!len || !this.canScrape) return 0;
+    if (this.gear.powered) { this.path = [x0, y0]; this.dir = [(x1 - x0) / len, (y1 - y0) / len]; this.luck += len; return 0; } // hold does the work
     const round = !!this.gear.round, half = this.half, gap = this.spacing(half, round), ux = (x1 - x0) / len, uy = (y1 - y0) / len;
     this.dir = [ux, uy]; let removed = 0, at = gap - this.carry;
     for (; at <= len; at += gap) { const x = x0 + ux * at, y = y0 + uy * at;
@@ -140,10 +144,21 @@ C.Sim = class Sim {
     this.carry = gap - (at - len);
     return removed;
   }
-  hold(x, y, dt) { // powered tools keep cutting while still
-    if (!this.gear.powered || !this.canScrape) return 0;
-    this.luck += dt * 150 * this.speed; if (this.luck >= 60) { this.luck -= 60; this.tryLuck(x, y, this.half); }
-    return this.stamp(x, y, this.dir[0], this.dir[1], this.half, !!this.gear.round, this.power * dt * this.speed * (this.gear.round ? 3 : 5));
+  // Powered tools take off the same amount every second, spread along wherever they have been. Some save it up for one big hit instead.
+  hold(x, y, dt) {
+    const { gear } = this; if (!gear.powered || !this.canScrape) return 0; const [x0, y0] = this.path ?? [x, y], half = this.half; this.path = null;
+    this.luck += dt * 150 * this.speed; if (this.luck >= 60) { this.luck %= 60; this.tryLuck(x, y, half); }
+    if (gear.beat) { this.wind += dt / this.beat; if (this.wind < 1) return 0; this.wind = Math.min(0.5, this.wind - 1); return this.strike(x, y, half, this.bite * this.beat); }
+    const dx = x - x0, dy = y - y0, n = Math.max(1, Math.ceil(Math.hypot(dx, dy) / (half * 0.3))); let removed = 0;
+    for (let i = 1; i <= n; i++) removed += this.stamp(x0 + dx * i / n, y0 + dy * i / n, this.dir[0], this.dir[1], half, !!gear.round, this.bite * dt / n * (gear.round ? 1 : 2.1));
+    return removed;
+  }
+  rest() { this.wind = 0.62; this.path = null; } // not working: the next hit is half wound up, so it lands soon after you press
+  strike(x, y, half, amt) { // one hit: a crater with a broken edge
+    const id = this.gear.id, d = this.depthAt(x, y), sx = id === 'digger' ? 0.86 : 1, sy = id === 'digger' ? 1.2 : 1, turn = Math.random() * 6.283, r = id === 'goose' ? half * (0.62 + Math.random() * 0.3) : half; if (id === 'goose') amt *= 2;
+    const removed = this.carve(x, y, r * 1.35, (dx, dy, n) => { const q = Math.sqrt(dx * dx * sx * sx + dy * dy * sy * sy) / r + (n - 1) * 0.34; if (q >= 1.08) return 0; let k = Math.min(1, (1.08 - q) * 2.4);
+      if (id === 'rex') { const a = Math.atan2(dy, dx) * 9 + turn; k *= q > 0.62 ? 0.75 + 0.75 * Math.max(0, Math.sin(a)) : 1; } return amt * n * k; });
+    this.events.push({ type: 'hit', id, x, y, r, d, removed }); return removed;
   }
 
   tryLuck(x, y, half) {
@@ -173,7 +188,7 @@ C.Sim = class Sim {
   }
   // Remember the paint on a strip before it comes away: 9 depths across, 46 along.
   look(s) { const R = s.half * 1.25, from = s.looks ? s.at : -1; s.look ??= new Float32Array(9 * 46); for (let j = 0; j < 46; j++) { const a = s.len * j / 45; if (a > from) for (let i = 0; i < 9; i++) { const o = R * (i / 4 - 1); s.look[j * 9 + i] = this.depthAt(Math.max(0, Math.min(W - 1, s.x0 + s.ux * a - s.uy * o)), Math.max(0, Math.min(H - 1, s.y0 + s.uy * a + s.ux * o))); } } s.looks = (s.looks ?? 0) + 1; }
-  get wrench() { return Math.max(this.layer * 1.4, this.power * 7 * Math.min(1, this.half / 14) * (1 + 0.12 * this.levels.damp)); } // how much paint comes off with a corner or a bubble
+  get wrench() { const k = this.half * this.speed / 4.9; return Math.max(this.layer * 1.4, this.power * 7 * (k < 1 ? k : k ** 0.7) * (1 + 0.12 * this.levels.damp)); } // how much paint comes off with a corner or a bubble. It grows with how wide and how fast you are, or a strip would soon be worth less than the time it takes
   tear(s, to) { // free the strip from where it is to `to`. Every cell comes away once
     const from = s.at || -60, mid = (Math.max(0, from) + to) / 2, amt = this.wrench; this.heap = true;
     this.carve(s.x0 + s.ux * mid, s.y0 + s.uy * mid, Math.hypot(s.half * 1.3 + 10, (to - Math.max(0, from)) / 2 + 12), (dx, dy, n) => { const a = dx * s.ux + dy * s.uy + mid + (n - 1) * 18; return a >= from && a < to && Math.abs(dy * s.ux - dx * s.uy) + (n - 1) * 15 < C.stripWide(s, a) ? amt : 0; });
@@ -209,10 +224,24 @@ C.Sim = class Sim {
     return best;
   }
 
+  moveCrew(dt) {
+    while (this.crew.length < this.levels.crew) this.crew.push({ x: Math.random() * W, y: H * Math.random(), tx: W / 2, ty: H / 2, ux: 1, uy: 0, carry: 0 });
+    const half = 9 + this.half * 0.4, amt = this.power * C.RATE.crew / 3; this.direct = true; // bots send flakes down their own tube
+    for (const a of this.crew) {
+      let dx = a.tx - a.x, dy = a.ty - a.y, dist = Math.hypot(dx, dy);
+      if (dist < 6) { [a.tx, a.ty] = this.thickest(26, a); const ex = a.tx - a.x, ey = a.ty - a.y, e = Math.hypot(ex, ey) || 1;
+        a.tx = Math.max(12, Math.min(W - 12, a.tx + ex / e * 50)); a.ty = Math.max(12, Math.min(H - 12, a.ty + ey / e * 50)); dx = a.tx - a.x; dy = a.ty - a.y; dist = Math.hypot(dx, dy) || 1; }
+      a.ux = dx / dist; a.uy = dy / dist; const step = Math.min(dist, 240 * dt), gap = this.spacing(half, false); let at = gap - a.carry;
+      for (; at <= step; at += gap) this.stamp(a.x + a.ux * at, a.y + a.uy * at, a.ux, a.uy, half, false, amt);
+      a.carry = gap - (at - step); a.x += a.ux * step; a.y += a.uy * step;
+    }
+    this.direct = false;
+  }
+
   tick(dt) {
     if (this.phase === 'release') { this.release(dt); return this.dig(); }
     if (!this.canScrape) return;
-    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.helpers(dt); this.dig();
+    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.moveCrew(dt); this.helpers(dt); this.dig();
     for (const s of this.splashes) { const step = Math.min(dt, s.left), amt = this.power * (2 + this.levels.strip * C.RATE.splash) * step / 1.7; s.left -= dt;
       this.carve(s.x, s.y, s.r * 1.2, (dx, dy, n) => { const r = Math.sqrt(dx * dx + dy * dy) / s.r + (n - 1) * 0.5; return r >= 1 ? 0 : amt * n * Math.min(1, (1 - r) * 3); }); }
     this.splashes = this.splashes.filter(s => s.left > 0);
@@ -251,7 +280,7 @@ C.Sim = class Sim {
     const bin = atob(s.wall); if (bin.length !== N * 2) throw new Error('bad wall');
     this.reset(); Object.assign(this, { era: s.era, tool, money: +s.money || 0, earned: +s.earned || 0, bucket: +s.bucket || 0, time: +s.time || 0 });
     for (const u of C.UPGRADES) this.levels[u.id] = Math.max(0, Math.min(u.max, s.levels?.[u.id] | 0));
-    for (const [id, base, grow, max] of [['crew', 1200, 2.9, 10], ['peel', 2400, 2.5, 12]]) for (let l = Math.min(max, s.levels?.[id] | 0); l-- > 0;) this.money += Math.round(base * grow ** l); // upgrades that are gone, paid back
+    for (let l = Math.min(12, s.levels?.peel | 0); l-- > 0;) this.money += Math.round(2400 * 2.5 ** l); // an upgrade that is gone, paid back
     if (s.v < 5) this.levels.swing = Math.min(16, Math.ceil((1 + 0.1 * (s.levels?.swing | 0) - C.RATE.slow) / C.RATE.swing)); // the game used to start fast, so nobody slows down
     const old = ['thimble', 'egg', 'teacup', 'can', 'bucket', 'bin', 'tub', 'skip', 'pool', 'silo', 'moon', 'box'], was = s.levels?.bucket | 0; this.levels.bucket = Math.max(0, C.BUCKETS.findIndex(b => b.id === (s.vessel ?? (s.v === 3 ? old[was] : old[Math.min(11, 4 + (was >> 1))]))));
     this.curios = (s.curios ?? []).filter(id => C.CURIOS.some(q => q.id === id)); this.sent = (s.sent ?? []).filter(Number.isInteger); if (s.v < 4) this.sent = C.TEXTS.map((m, i) => (m.c < this.start ? i : -1)).filter(i => i >= 0); for (const k in this.stats) this.stats[k] = +s.stats?.[k] || 0; this.shifts = s.shifts | 0; this.signed = !!s.signed; this.ink = Array.isArray(s.ink) ? s.ink.slice(0, 4000) : [];
