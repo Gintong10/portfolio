@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>One Million Coats of Paint</title>
+<meta name="claude:search" content="A first-person 3D incremental digging game about scraping one wall. You strip layers of paint with twenty-four tools, from a needle to a goose to a T. rex to a black hole on a stick, haul flakes in a thimble and then in ever larger things, and feed them to a very stupid dog that burps up money. Buy upgrades from a pegboard, rip off loose corners, dig up buried cash and objects, get texts from a landlord called Gary, and dig a 100 metre rainbow tunnel through eighteen eras to a job application. About two and a half hours long, with achievements, settings and controller support. Played with mouse and keyboard or a controller.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="hud" hidden>
+  <div id="count"><strong id="coats">0</strong><span>of 1,000,000 coats</span></div>
+  <div id="where"><p><strong id="year"></strong> <span id="era"></span></p><div class="track"><div id="bar"></div></div><p id="deep"></p></div>
+  <strong id="money">$0</strong>
+  <strong id="gain" hidden></strong>
+  <div id="force"><span>Scraping like</span> <strong id="needles">1</strong> <span id="unit">needle</span> <b id="times" hidden></b></div>
+  <div id="bucket"><div id="fill"></div><span id="fill-text"></span></div>
+  <p id="can" hidden></p>
+  <div id="cross"></div>
+  <div id="phone" role="status" hidden><strong id="from"></strong><p id="text"></p></div>
+  <div id="note" role="status" hidden><h2 id="note-title"></h2><p id="note-body"></p></div>
+  <div id="feat" role="status" hidden><img id="feat-art" alt="" width="64" height="64"><div><strong id="feat-name"></strong><p id="feat-text"></p></div></div>
+  <p id="fps" hidden></p>
+</div>
+<main id="menu" hidden></main>
+<div id="load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><canvas id="load-art"></canvas><p id="quip"></p><p id="load-count"></p></div>
+<div id="wipe" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<p id="broken" role="alert" hidden></p>
+<script src="js/boot.js"></script>
+</body>
+</html>

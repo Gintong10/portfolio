@@ -1,0 +1,247 @@
+{
+const C = globalThis.Coats, T = THREE, $ = id => document.getElementById(id), { W, H, WIDE, TALL, CELL, ROOM } = C;
+const RADIUS = 0.24, EYE = 1.6;
+const sim = new C.Sim(), sound = new C.Sound(), settings = new C.Settings(), feats = new C.Feats(), whole = n => Math.floor(n).toLocaleString('en-US');
+const blank = () => { sim.curios = []; sim.shifts = 0; sim.reset(); };
+// If the newest save cannot be read, try the one before it, and keep the bad one so it is never lost for good.
+// soon() is for saves in the middle of play: the wall is copied at once and packed over the next few frames. A full save() replaces one that is still being packed.
+const store = { packing: null, again: false, save(now) { this.packing = null; this.again = false; C.disk[now ? 'now' : 'write']('save', sim.save()); }, soon() { if (this.packing) this.again = true; else this.packing = sim.packing(); }, pack() { const r = this.packing.next(); if (!r.done) return; this.packing = null; C.disk.write('save', r.value); if (this.again) { this.again = false; this.soon(); } }, load() { for (const t of C.disk.read('save')) try { sim.load(t); return; } catch (e) { console.warn('save not readable', e.message); blank(); C.disk.write('broken', t); } } };
+store.load();
+
+// Khronos PBR Neutral: rolls off highlights but keeps paint the colour it was mixed.
+T.ShaderChunk.tonemapping_pars_fragment = T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', `vec3 CustomToneMapping( vec3 color ) { color *= toneMappingExposure; float x = min(color.r, min(color.g, color.b)); color -= x < .08 ? x - 6.25*x*x : .04;
+  float peak = max(color.r, max(color.g, color.b)); if (peak < .76) return color; float d = .24, np = 1. - d*d/(peak + d - .76); color *= np/peak; return mix(color, vec3(np), 1. - 1./(.15*(peak - np) + 1.)); }`);
+let gl, scene, cam; try { gl = new T.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' }); if (!gl.capabilities.isWebGL2) throw new Error('WebGL2 missing'); } catch (e) { console.error(e); }
+
+C.start = async function () {
+if (!gl) return C.loading.fail(globalThis.desktop ? 'This game needs a graphics card that can run WebGL 2. Updating the graphics driver usually fixes this.' : 'This game needs WebGL2, which this browser has turned off. Try a current version of Chrome, Firefox, Edge or Safari.');
+gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.CustomToneMapping; gl.toneMappingExposure = 1; gl.autoClear = false;
+scene = new T.Scene(); cam = new T.PerspectiveCamera(66, 1, 0.03, 130); scene.background = new T.Color('#1a1411'); scene.fog = new T.FogExp2('#2a1c14', 0.012); cam.rotation.order = 'YXZ';
+const at = C.loading.at, paint = new C.Paint(sim); await at(0.62); const room = new C.Room(scene); await at(0.7); const hands = new C.Hands(); await at(0.78); const fx = new C.Fx(scene, paint, sim), bots = []; scene.add(paint.group); const loot = new C.Loot(scene, paint, sim), props = new C.Props(scene, paint, sim, room, fx), strips = new C.Strips(scene, paint, sim, fx);
+paint.gl = gl; const shade = new C.Shade(gl, room.sun); scene.onBeforeRender = (_, s, c) => { paint.see(c, gl.domElement.height); shade.look(s, c); };
+const head = new T.SpotLight('#fff3df', 0, 30, 0.95, 0.9, 0.75); scene.add(head, head.target);
+const me = { x: 0.35, z: 2.75, y: 0, vy: 0, yaw: 0, pitch: -0.05, walk: 0, vx: 0, vz: 0 }, turn = new T.Vector2();
+let playing = false, locked = false, press = false, armed = true, prev = null, phase = 0, now = 0, shake = 0, debt = 0, target = null, contact = null, clunk = 0, noteLeft = 0, saveAt = 10, moved = 0, spot = null, textLeft = 0, textWait = 6, honk = 0, station = null, stare = 0, featLeft = 0, checkAt = 1;
+const S = settings.v, input = new C.Input(settings), keyName = C.key; C.key = id => (input.pad && { throw: 'the left trigger', radio: 'Y' }[id]) || keyName(id);
+
+let SHARP = Math.min(devicePixelRatio || 1, 2), density = SHARP, seen = 0, late = 0, warm = 0, good = 0, tries = 0, spent = 0; // density: rendered pixels per screen pixel. It drops when frames are late, and climbs back more slowly each time
+const PACE = 'coats-pace-v1', least = () => Math.min(1, 540 / innerHeight); // never softer than 540 lines. What this computer could manage is remembered, so a slow one starts at the right place
+try { const k = +localStorage.getItem(PACE); if (k > 0 && k < 1) density = Math.max(least(), SHARP * k); } catch { /* storage can be blocked */ }
+function size() { const w = innerWidth, h = innerHeight; gl.setPixelRatio(density); gl.setSize(w, h, false); cam.aspect = hands.cam.aspect = w / h; cam.updateProjectionMatrix(); hands.cam.updateProjectionMatrix(); }
+addEventListener('resize', () => { sharpen(); }); size();
+function sharpen() { const top = Math.min(devicePixelRatio || 1, 2), auto = S.sharp === 'auto'; SHARP = auto ? top : top * S.sharp; density = auto ? Math.min(SHARP, Math.max(least(), density)) : SHARP; size(); }
+function retune(d) { density = d; size(); good = 0; try { localStorage.setItem(PACE, (d / SHARP).toFixed(3)); } catch { /* storage can be blocked */ } }
+
+// ---- menu, settings and mouse
+const NOISES = { move: () => sound.move(), select: () => sound.select(), back: () => sound.back(), honk: () => sound.honk(), think: () => sound.think(), whine: () => sound.whine() };
+const lock = async () => { if (input.pad || document.pointerLockElement === $('view')) return; for (let i = 0; i < 6 && playing; i++) { try { await (S.raw ? $('view').requestPointerLock({ unadjustedMovement: true }).catch(() => $('view').requestPointerLock()) : $('view').requestPointerLock()); return; } catch { await new Promise(r => setTimeout(r, 260)); } } }; // browsers refuse for a second after Esc. Without the lock, moving the mouse still turns you
+const wipe = async f => { const e = $('wipe'); if (C.quick || matchMedia('(prefers-reduced-motion: reduce)').matches) return f(); e.className = 'in'; await new Promise(r => setTimeout(r, 330)); f(); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); e.className = 'out'; setTimeout(() => { if (e.className === 'out') e.className = ''; }, 380); };
+let busy = false; const once = f => async (...a) => { if (busy) return; busy = true; try { await f(...a); } finally { busy = false; } };
+const menu = new C.Menu({ sim, settings, feats, act: {
+  resume: once(async () => { sound.start(); if (menu.kind === 'pause') { sound.select(); enter(); } else { sound.select(); await wipe(() => { stage(false); enter(); }); } }),
+  start: once(async shift => { sound.start(); sound.select(); await wipe(() => { restart(shift); stage(false); enter(); store.save(); }); }),
+  title: once(async () => { store.save(); sound.back(); await wipe(title); }),
+  quit: once(async () => { if (playing || menu.kind === 'pause') store.save(true); globalThis.desktop.quit(); }),
+  sound: (n, id) => { sound.start(); if (id === 'dog') return sound.whine(); if (id !== 'music' || playing) NOISES[n]?.(); },
+} });
+function enter() { menu.close(); $('hud').hidden = false; playing = true; input.clear(); press = false; edge.set(0, 0); lock(); }
+function pause() { if (!playing) return; playing = false; press = false; letSlip(); $('hud').hidden = true; input.clear(); document.exitPointerLock?.(); sound.radio(0, 0); sound.scrape(sim.tool, 0, false); store.save(); menu.open('pause'); }
+function title() { playing = false; $('hud').hidden = true; stage(true); document.exitPointerLock?.(); sound.radio(0, 0); sound.scrape(sim.tool, 0, false); menu.open('title'); }
+
+// ---- the title scene: the dog, sitting in a tunnel that is not yours yet
+const star = new C.Dog(), OFF = 60, DEEP = 230000; star.g.position.set(OFF + 0.6, 0, -10.2); star.g.visible = false; scene.add(star.g); let posing = false;
+function stage(on) { if (posing === on) return; posing = on; paint.pose(on ? DEEP : null, OFF); star.g.visible = on; for (const o of [room.trolley, fx.mesh, ...bots]) o.visible = !on; $('note').style.visibility = ''; }
+star.onBurp = () => sound.burp();
+
+// ---- settings take effect at once, behind the menu
+const APPLY = {
+  full: v => { if (globalThis.desktop) desktop.window({ full: v, size: S.size }); else if (v !== !!document.fullscreenElement) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {}); }, size: v => globalThis.desktop?.window({ full: S.full, size: v }), sharp: () => { if (warm) density = Math.min(devicePixelRatio || 1, 2); warm = 0; shade.rest = 1; paint.blur = 1; sharpen(); },
+  shadows: v => { const n = +v; room.sun.castShadow = n > 0; if (n && room.sun.shadow.mapSize.x !== n) { room.sun.shadow.mapSize.set(n, n); room.sun.shadow.map?.dispose(); room.sun.shadow.map = null; } }, flakes: v => { fx.many = +v; }, fov: v => { cam.fov = hands.cam.fov = v; size(); }, bright: v => { gl.toneMappingExposure = v; }, fps: v => { $('fps').hidden = !v; },
+  master: v => sound.volume('master', v), effects: v => sound.volume('effects', v), dog: v => sound.volume('dog', v), music: v => sound.volume('music', v), hud: v => { $('hud').style.zoom = v; }, dot: v => { $('cross').style.visibility = v ? '' : 'hidden'; }, texts: v => { if (!v) { $('phone').hidden = true; textLeft = 0; } },
+};
+settings.onChange = (id, v) => APPLY[id]?.(v);
+document.addEventListener('fullscreenchange', () => { if (!globalThis.desktop) { S.full = !!document.fullscreenElement; menu.box.querySelector('#set-full')?.redraw(); } });
+globalThis.desktop?.on('full', v => { S.full = v; settings.store(); menu.box.querySelector('#set-full')?.redraw(); }); globalThis.desktop?.on('pause', pause); globalThis.desktop?.on('closing', () => { if (playing || menu.kind === 'pause') store.save(true); desktop.quit(true); });
+feats.onNew = f => { const e = $('feat'); $('feat-art').src = `img/feats/${f.id}.jpg`; $('feat-name').textContent = f.name; $('feat-text').textContent = f.text; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; featLeft = 5; sound.feat(); };
+
+document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === $('view'), was = locked; locked = on; if (was && !on && playing) pause(); });
+const edge = new T.Vector2();
+addEventListener('mousemove', e => { if (!playing || input.pad) return; look(e.movementX, e.movementY * (S.invert ? -1 : 1), S.sens); if (!locked) edge.set(e.clientX < 40 ? -1 : e.clientX > innerWidth - 40 ? 1 : 0, e.clientY < 40 ? -1 : e.clientY > innerHeight - 40 ? 1 : 0); });
+function look(dx, dy, sens = 1) { me.yaw -= dx * 0.0022 * sens; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * 0.0022 * sens)); turn.x += dx; turn.y -= dy; }
+function squeeze() { if (target) return use(); if (S.toggle && press && armed) { press = false; return; } press = true; if (spot) rip(); if (sim.phase === 'reveal' && contact && sim.nextEra()) { paint.setEra(); note(null); } armed = true; }
+function letGo() { if (!S.toggle || sim.phase === 'end') press = false; }
+addEventListener('mousedown', e => { if (!playing || e.target.closest?.('#menu')) return; if (!locked) lock(); if (e.button === 2) return toss(); if (!e.button) squeeze(); });
+addEventListener('mouseup', e => { if (!e.button) letGo(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { press = false; if (S.away) sound.mute(true); if (playing && !C.quick) pause(); }); addEventListener('focus', () => sound.mute(false));
+function tune() { if (!sim.levels.radio) return; station = ((station ?? sim.levels.radio) + 1) % (sim.levels.radio + 1); sound.clunk(); }
+addEventListener('keydown', e => { if (e.code === 'F11' || (e.code === 'Enter' && e.altKey)) { e.preventDefault(); if (!e.repeat) { settings.set('full', !S.full); menu.box.querySelector('#set-full')?.redraw(); } return; } if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (input.is(e.code, 'use')) squeezeOrUse(); if (input.is(e.code, 'throw')) toss(); if (input.is(e.code, 'radio')) tune(); if (input.is(e.code, 'pause') || e.code === 'Escape') { e.stopImmediatePropagation(); pause(); } }, true);
+const squeezeOrUse = () => { if (target) use(); };
+input.onPress = i => { sound.start(); if (!playing) { if (i === 0) menu.press(); if (i === 1) menu.back(); if (i === 4) menu.turn(-1); if (i === 5) menu.turn(1); if (i === 9 && menu.kind === 'pause') menu.act.resume(); return; } if (i === 7 || i === 2) squeeze(); if (i === 5 || i === 6) toss(); if (i === 3) tune(); if (i === 9) pause(); };
+input.onLift = i => { if (i === 7 || i === 2) letGo(); }; input.onNav = (x, y) => menu.nav(x, y); input.onLost = pause;
+addEventListener('pagehide', () => { if (playing || menu.kind === 'pause') store.save(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (playing) store.save(); sound.scrape(sim.tool, 0, false); } });
+function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; bots.splice(0).forEach(b => scene.remove(b)); Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
+
+// ---- using things
+const mouth = new T.Vector3(); let owed = 0, burped = true;
+room.dog.onFull = () => { if (playing) sound.bark(); };
+const NOISE = { sneeze: 'sneeze', sleep: 'snore', howl: 'howl', lick: 'lick', wake: 'bark', land: 'thud', fly: 'munch' };
+room.dog.onAct = a => { if (playing && NOISE[a] && Math.hypot(me.x - room.trolley.position.x, me.z - room.trolley.position.z) < 5) sound[NOISE[a]](); };
+room.dog.onBurp = big => { burped = true; if (!playing) return; room.dog.mouth.getWorldPosition(mouth); big ? sound.bigBurp() : sound.burp(); if (big) shake = Math.max(shake, 0.9); sound.coins(fx.cash(mouth, owed, new T.Vector3().subVectors(cam.position, mouth).setY(0).normalize(), big)); pulse('money'); };
+function use() {
+  if (!target) return; const id = target.userData.id;
+  if (id === 'dog') { input.shake(0.2, 0.5, 90); // the sale counts at once; the readout waits for the burp
+    const dog = room.dog; if (sim.bucket < 0.5) { dog.stroke(); sim.stats.pets++; return sound.whine(); }
+    const share = sim.bucket / sim.capacity, mix = hands.recent, c = mix.length ? [0, 1, 2].map(i => mix.reduce((s, q) => s + q[i], 0) / mix.length) : null, from = cam.localToWorld(new T.Vector3(...hands.cups[sim.levels.bucket].at).add(new T.Vector3(0.05, 0.07, 0))); dog.mouth.getWorldPosition(mouth); fx.feed(from, mouth.clone(), Math.round(6 + share * Math.min(60, 8 + sim.levels.bucket * 7)), mix);
+    hands.tilt = 1; sound.munch(); const { got, big } = sim.pour(); owed += got; burped = false; dog.eat(c, big); return; }
+  if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; const big = id === 'tool' || id === 'bucket'; sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
+}
+function toss() { if (sim.throwCan()) { sound.toss(); const d = new T.Vector3(); cam.getWorldDirection(d); fx.can(cam.position, d); } else if (sim.levels.strip) sound.clunk(); }
+const label = id => id === 'tool' ? [sim.gear.name, `${C.needles(sim.tool) === 1 ? 'Worth one needle.' : `Worth ${whole(C.needles(sim.tool))} needles.`} ${sim.gear.blurb}.`] : [sim.vessel.name, `${sim.capacity >= 1e9 ? 'Holds everything.' : `Holds ${whole(sim.capacity)} flakes.`} ${sim.vessel.blurb}.`];
+const pulse = id => { const e = $(id); e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); };
+function rip() { const s = spot; spot = null; press = true; armed = true; if (s.kind === 'corner') take(s); else sim.rip(s); }
+
+// ---- pulling on a loose corner. Hold on. Yanking the mouse or walking backwards helps.
+const grip = new T.Vector3(), foot = new T.Vector3(); let grab = null, yank = 0, tension = 0, zoom = 0, crumb = 0;
+function take(s) { grab = s; s.held = true; yank = 0; crumb = 0; sim.look(s); sound.grip(); input.shake(0.2, 0.4, 60); }
+function letSlip() { if (grab) grab.held = false; grab = null; tension = 0; prev = null; sound.pull(0, 0); }
+function tug(dt) {
+  const s = grab; paint.world(s.x, s.y, foot); if (!press || !playing || !sim.canScrape || !sim.spots.includes(s) || cam.position.distanceTo(foot) > 4.3) return letSlip();
+  const away = foot.set(me.x - foot.x, 0, me.z - foot.z).normalize(), back = Math.max(0, me.vx * away.x + me.vz * away.z) / 2.6, pull = Math.min(1, Math.hypot(turn.x, turn.y) / dt / 1300 + back); yank += (pull - yank) * Math.min(1, dt * (pull > yank ? 14 : 3)); sim.pull(s, dt, yank);
+  const speed = Math.min(1, s.v / 520); tension = speed ? 1 : s.strain * (0.4 + 0.6 * s.gave / 4); sound.pull(speed ? 0 : tension, speed); shake = Math.max(shake, speed ? 0.55 : tension ** 2 * 0.5); if ((buzz -= dt) < 0) { buzz = 0.07; input.shake(speed ? 0.9 : tension * 0.6, 0.2 + tension * 0.6, 90); }
+  crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7); }
+}
+let gained = 0, gainLeft = 0; function gain(v, big) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${C.money(gained)}`; e.className = big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+const hooks = { pocket: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
+
+// ---- walking. Paint is solid until you have dug it out.
+const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * RADIUS, Math.sin(i * Math.PI / 4) * RADIUS]);
+function ledge(x, z) { let g = 0; if (z - RADIUS < 0) for (const [a, b] of ring) for (let y = 0.45; y > g; y -= 0.05) if (paint.solid(x + a * 0.7, y - 0.02, z + b * 0.7)) { g = y; break; } return g; }
+function free(x, z) {
+  if (Math.abs(x) > ROOM.x - RADIUS || z > ROOM.z - RADIUS) return false;
+  for (const b of room.blocks) if (Math.abs(x - b.x) < b.w + RADIUS && Math.abs(z - b.z) < b.d + RADIUS) return false;
+  const t = room.trolley.position; if (Math.abs(x - t.x) < 0.24 + RADIUS && z > t.z - 1.72 - RADIUS && z < t.z + 1.12 + RADIUS) return false;
+  if (z - RADIUS < 0) { const g = ledge(x, z); for (const [a, b] of ring) for (let y = g + 0.5; y < g + 1.72; y += 0.2) if (paint.solid(x + a, y, z + b)) return false; }
+  return true;
+}
+function walk(dt) {
+  const on = id => (input.down(id) ? 1 : 0), f = on('forward') - on('back') - input.move[1], s = on('right') - on('left') + input.move[0], l = Math.max(1, Math.hypot(f, s)), v = on('run') ? 4.9 : 3.1;
+  const gx = (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) / l * v, gz = (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) / l * v, k = 1 - Math.exp(-dt * 12); me.vx += (gx - me.vx) * k; me.vz += (gz - me.vz) * k;
+  if (!free(me.x, me.z)) { const t = room.trolley.position; if (room.moving || Math.abs(me.x - t.x) < 0.5) me.x += dt * 2.5; else me.z += dt * 1.5; } // something moved into you
+  let slack = 1; if (grab) { paint.world(grab.x, grab.y, foot); const dx = me.x - foot.x, dz = me.z - foot.z; if (dx * me.vx + dz * me.vz > 0) slack = Math.max(0.03, Math.min(1, 1 - (Math.hypot(dx, dz) - 1.5) / 0.9)); } // the strip holds you back until it gives
+  const nx = me.x + me.vx * dt * slack, nz = me.z + me.vz * dt * slack; let go = 0; if (free(nx, me.z)) { go += Math.abs(nx - me.x); me.x = nx; } if (free(me.x, nz)) { go += Math.abs(nz - me.z); me.z = nz; }
+  const ground = ledge(me.x, me.z); if ((input.down('jump') || input.now?.buttons[0].pressed) && me.y <= ground + 0.01) me.vy = 3; me.vy -= 9.5 * dt; me.y += me.vy * dt; if (me.y < ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.vy < 0) me.vy = 0; }
+  const was = me.walk; me.walk += go * 1.9; if (Math.floor(was / Math.PI) !== Math.floor(me.walk / Math.PI) && me.y < ground + 0.05) sound.step(me.z < 0);
+}
+
+// ---- what the crosshair is on
+const ray = new T.Raycaster(), dir = new T.Vector3();
+function aim() {
+  cam.getWorldDirection(dir); ray.set(cam.position, dir); ray.far = 2.7; const seen = ray.intersectObjects([...room.cards.filter(c => c.visible), room.dog.hit], false)[0], far = paint.hit(cam.position, dir, Math.max(2.6, sim.gear.reach)), wall = far && far.dist <= sim.gear.reach ? far : null; spot = null;
+  target = seen && (!wall || seen.distance < wall.dist) ? seen.object : null; if (!target && sim.canScrape) { spot = props.spotAt(far) ?? null; if (spot && press && armed && playing) rip(); } if (press && !target) return wall; return target ? null : wall;
+}
+
+let held = [0, 0]; // where the tool is. It follows the crosshair only as fast as you can scrape
+function scrape(dt, wall) {
+  let working = false, removed = 0; contact = fx.pull = null; if (!wall) { prev = null; return 0; }
+  if (sim.phase === 'end') { contact = wall.p.clone().applyMatrix4(cam.matrixWorldInverse); return false; }
+  const t = sim.gear, on = press && armed && sim.canScrape && !sim.full;
+  if (on && prev) { const dx = wall.cx - held[0], dy = wall.cy - held[1], k = Math.min(1, sim.pace * dt / (Math.hypot(dx, dy) || 1)); held[0] += dx * k; held[1] += dy * k; } else held = [wall.cx, wall.cy];
+  if (on) phase += dt * 13.8 * sim.speed; const a = on ? t.swing : 0, x = held[0] + Math.sin(phase) * a, y = held[1] + Math.cos(phase * 0.5) * a * 0.3;
+  if (on) { working = true; const d = sim.depthAt(x, y); if (prev && Math.hypot(x - prev[0], y - prev[1]) < 170) removed = sim.stroke(prev[0], prev[1], x, y); removed += sim.hold(x, y, dt); const went = prev ? Math.min(1, Math.hypot(x - prev[0], y - prev[1]) / dt / (t.swing * 13.8 * sim.speed + 60)) : 0; prev = [x, y]; if (CRIES[t.id] && (honk -= dt) < 0) { const [f, a, b] = CRIES[t.id]; honk = a + Math.random() * b; sound[f](); } moved = Math.min(1, t.swing / 40 + 0.3) * (0.3 + 0.7 * went) * (0.62 + 0.38 * Math.min(1, sim.speed)); // you can hear every stroke
+    if (removed) { const c = paint.colourAt(d, x, y); debt = Math.min(14, debt + removed * C.ERAS[sim.era].hard / (sim.power * sim.half * Math.max(sim.half, 20)) * 7); if (debt >= 1) { fx.flakes(x, y, debt, sim.half * 0.7, c, Math.min(3.4, 0.45 + Math.sqrt(t.half) * 0.2)); hands.speck(c, 2); debt = 0; } } }
+  else { prev = null; if (press && sim.full && (clunk -= dt) < 0) { clunk = 0.45; sound.clunk(); pulse('bucket'); } }
+  const p = wall.p.clone(); p.x += (x - wall.cx) * CELL; p.y -= (y - wall.cy) * CELL; if (on) p.z = -C.deep(sim.depthAt(held[0], held[1])); if (on && t.id === 'hole') fx.pull = p.clone().setZ(p.z + 0.2); contact = p.applyMatrix4(cam.matrixWorldInverse); return working;
+}
+
+// ---- the job application. Hold the mouse to write on it, like any pen. It has waited long enough.
+const CRIES = { goose: ['honk', 0.35, 0.9], rex: ['roar', 1.8, 2.6], train: ['toot', 2.4, 3] };
+const pen = { len: 0, idle: 0, last: null, drawn: 0, hired: 0 }, form = () => paint.cover(C.ERAS.length).t;
+function ink() { const t = form(), g = t.image.getContext('2d'); C.drawInk(g, sim.ink); if (sim.signed) C.drawHired(g); t.needsUpdate = true; }
+function sign(dt, wall) {
+  if (pen.hired) { pen.hired -= dt; if (pen.hired <= 0) { pen.hired = 0; wipe(title); } return; } if (sim.signed) return;
+  if (press && armed && wall && sim.ink.length < 3990) { const p = pen.last, d = p ? Math.hypot(wall.cx - p[0], wall.cy - p[1]) : 0; if (!p || d > 0.8) { sim.ink.push(+wall.cx.toFixed(1), +wall.cy.toFixed(1)); pen.len += d; pen.last = [wall.cx, wall.cy]; pen.idle = 0; if (p) { const t = form(); C.drawInk(t.image.getContext('2d'), sim.ink, sim.ink.length - 4); t.needsUpdate = true; if (Math.random() < 0.4) sound.scribble(); } } return; }
+  if (pen.last) { pen.last = null; sim.ink.push(null, null); } if (pen.len > 70 && (pen.idle += dt) > 1.5) { sim.signed = true; ink(); sound.stamp(); setTimeout(() => sound.bark(), 420); sound.fanfare(); shake = 2.4; note(['Hired.', 'The interviewer had one question. It was "woof". You start on Monday, and it is Monday.']); noteLeft = 99; pen.hired = 7; store.save(); }
+}
+
+// ---- texts
+function phone(dt) {
+  if (!S.texts) return;  if (textLeft > 0 && (textLeft -= dt) <= 0) { $('phone').hidden = true; textWait = 7 + Math.random() * 6; } if (textLeft > 0 || (textWait -= dt) > 0) return; textWait = 0.5; const i = C.dueText(sim); if (i < 0) return;
+  const m = C.TEXTS[i], e = $('phone'); sim.sent.push(i); $('from').textContent = m.from; $('text').textContent = m.t; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; textLeft = 4.5 + m.t.length * 0.055; sound.buzz();
+}
+
+// ---- things the simulation reports
+function note(n) { $('note').hidden = !n; noteLeft = 10; if (n) { $('note-title').textContent = n[0]; $('note-body').textContent = n[1]; } }
+function react(e) {
+  if (e.type === 'chunk') { fx.flakes(e.x, e.y, 16, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.3); sound.chunk(); shake = Math.max(shake, 0.5); }
+  if (e.type === 'gave') { sound.give(e.n); shake = Math.max(shake, 0.35 + e.n * 0.13); for (const [x, y] of strips.edges(e.s, e.s.at)) fx.flakes(x, y, 4 + e.n * 3, 9, paint.colourAt(sim.depthAt(x, y), x, y), 1.5, 1.2 + e.n * 0.2); }
+  if (e.type === 'torn') { const s = e.s; if (grab === s) { grab = null; tension = 0; prev = null; sound.pull(0, 0); } sound.torn(); zoom = -0.1; shake = Math.max(shake, 1.7); input.shake(1, 1, 320); pulse('money'); for (let a = 10; a < s.len; a += 24) for (const [x, y] of strips.edges(s, a)) fx.flakes(x, y, 3, 8, paint.colourAt(sim.depthAt(x, y), x, y), 1.7, 1.5); }
+  if (e.type === 'found') { const big = e.big || e.v >= Math.max(20, sim.money - e.v); loot.loose(e); if (e.big) sound.jackpot(); else sound.found(C.BILLS.indexOf(e.v) >> 1); if (big) { shake = Math.max(shake, 0.8); mouth.setFromMatrixPosition(cam.matrixWorld).add(dir.clone().multiplyScalar(0.7)); fx.cash(mouth, e.v, dir.clone().negate().setY(0.3), true); } gain(e.v, big); fx.flakes(e.x, e.y, 10, 14, paint.colourAt(e.d, e.x, e.y), 1.3); pulse('money'); shake = Math.max(shake, 0.25); }
+  if (e.type === 'curio') { const q = C.CURIOS.find(c => c.id === e.k); loot.loose(e); sound.curio(); fx.flakes(e.x, e.y, 18, 18, paint.colourAt(e.d, e.x, e.y), 1.4); note([q.name, q.line]); noteLeft = 6; store.soon(); }
+  if (e.type === 'pop') { const c = paint.colourAt(e.d, e.x, e.y); fx.flakes(e.x, e.y, 60, e.r * 0.8, c, 1.7, 1.8); sound.pop(); shake = Math.max(shake, 0.7); }
+  if (e.type === 'peck') { fx.flakes(e.x, e.y, 5, e.r * 0.6, paint.colourAt(e.d, e.x, e.y), 1.2); sound.tock(); }
+  if (e.type === 'charge') sound.hoof();
+  if (e.type === 'bonk') { fx.flakes(e.x, e.y, 46, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.5); sound.bonk(); shake = Math.max(shake, 1); }
+  props.react(e);
+  if (e.type === 'peel') { fx.sheet(e); sound.peel(); shake = Math.max(shake, 0.8); }
+  if (e.type === 'splash') { fx.flakes(e.x, e.y, 14, e.r * 0.5, [240, 110, 160], 1.4, 1.5); sound.splash(); }
+  if (e.type === 'release') { armed = false; sound.release(); shake = 1.6; }
+  if (e.type === 'reveal' || e.type === 'end') { armed = false; sound.reveal(sim.era); note(C.NOTES[sim.era]); noteLeft = 14; store.soon(); }
+}
+
+// ---- readouts
+const mighty = { was: 0, from: 1, shown: 1, t: 1, rest: 0 }; // how strong you are, counting up after you buy something
+const said = {}, set = (id, t) => { if (said[id] !== t) $(id).textContent = said[id] = t; }, fill = (id, pc) => { const w = `${pc.toFixed(2)}%`; if (said[id] !== w) $(id).style.width = said[id] = w; }, hide = (id, on) => { const e = $(id); if (e.hidden !== on) e.hidden = on; }, deep = c => { const m = C.deep(c); return m < 1e-4 ? `${(m * 1e6).toFixed(1)} µm` : m < 0.01 ? `${(m * 1000).toFixed(1)} mm` : m < 1 ? `${(m * 100).toFixed(1)} cm` : `${m.toFixed(2)} m`; };
+function hud() {
+  const open = sim.phase === 'reveal' || sim.phase === 'end', era = open ? C.ERAS[sim.era + 1] ?? C.FINAL : C.ERAS[sim.era];
+  set('coats', sim.coats < 100 && !open ? sim.coats.toFixed(sim.coats < 0.1 ? 4 : sim.coats < 1 ? 3 : sim.coats < 10 ? 2 : 1) : whole(sim.coats)); set('deep', open ? `${deep(sim.coats)} into the wall` : `${deep(sim.coats)} in${paint.paintName() === era.name ? '' : `, ${paint.paintName()}`}`); set('year', era.year); set('era', era.name); set('money', C.money(Math.max(0, sim.money - owed))); fill('bar', open ? 100 : Math.min(100, (sim.coats - sim.start) / (sim.floor - sim.start) / 0.95 * 100));
+  set('fill-text', `${sim.bucket < 9.95 ? sim.bucket.toFixed(1) : C.short(sim.bucket)} of ${C.short(sim.capacity)} flakes`); fill('fill', Math.min(100, sim.bucket / sim.capacity * 100)); $('bucket').classList.toggle('full', sim.full);
+  hide('bucket', sim.phase === 'end'); hide('can', !sim.levels.strip || sim.phase === 'end'); if (sim.levels.strip) set('can', sim.cooldown > 0 ? `Stripper in ${Math.ceil(sim.cooldown)}s` : 'Stripper ready');
+  const f = sim.force; if (f !== mighty.was) { if (mighty.was && f > mighty.was * 1.004) { mighty.from = mighty.shown; mighty.t = 0; $('times').textContent = `×${(f / mighty.was).toFixed(f / mighty.was < 1.095 ? 2 : f / mighty.was < 9.95 ? 1 : 0)}`; $('times').hidden = false; pulse('force'); } else mighty.t = 1; mighty.was = f; } if (mighty.t < 1) mighty.t = Math.min(1, mighty.t + 0.022); if (mighty.t >= 1 && ++mighty.rest > 90) hide('times', true); if (mighty.t < 1) mighty.rest = 0; mighty.shown = mighty.t < 1 ? mighty.from * (f / mighty.from) ** (1 - (1 - mighty.t) ** 3) : f; const n = Math.max(1, Math.round(mighty.shown)); set('needles', C.short(n)); set('unit', n === 1 ? 'needle' : 'needles'); hide('force', sim.phase === 'end');
+  if (S.fps) set('fps', `${rate.toFixed(0)}`); const over = target || spot ? 'hand' : contact ? 'near' : ''; if (said.cross !== over) $('cross').className = said.cross = over;
+}
+
+// ---- main loop
+let last = performance.now(), rate = 60, buzz = 0, jolt = 0;
+function frame(t) { // draw a little softer while too many frames are late
+  requestAnimationFrame(frame); const gap = t - last; if (+S.cap && gap < 1000 / S.cap - 2) return; last = t; if (gap > 0) rate += (1000 / gap - rate) * 0.06;
+  warm = playing || posing ? warm + Math.min(gap, 100) : 0; if (warm > 1500 && S.sharp === 'auto' && gap < 500) { seen++; spent += gap; if (gap > Math.max(21, +S.cap && 1000 / S.cap + 5)) late++;
+    if (seen >= 60 || (spent > 900 && seen > 7)) { const slow = late > seen * 0.15, low = least(); if (slow && paint.blur < 3) paint.blur = 3; else if (slow && density > low) { tries++; retune(Math.max(low, density * Math.min(0.84, Math.max(0.7, Math.sqrt(16.7 / (spent / seen)))))); } else if (seen >= 60 && late < 2) { shade.rest = 1; if ((density < SHARP || paint.blur > 1) && ++good >= 4 + tries * tries * 3) { if (density < SHARP) retune(Math.min(SHARP, density / 0.84)); else { paint.blur = 1; good = 0; tries++; } } } else if (slow) shade.rest = 3; seen = late = spent = 0; } } // first the wall gets simpler, then the picture gets softer, and if it is still late, shadows move every third frame
+  const dt = Math.min(0.05, Math.max(0.001, gap / 1000)); input.poll(dt, playing); if (playing && input.pad) { edge.set(0, 0); look(input.turn[0] * 1500 * dt, input.turn[1] * 1050 * dt * (S.padInvert ? -1 : 1), S.padSens); } step(dt);
+}
+const look3 = new T.Vector3(), sees = p => look3.set(p.x - cam.position.x, 0, p.z - cam.position.z).normalize().dot(cam.getWorldDirection(new T.Vector3()).setY(0).normalize()) > 0.35; // roughly: could the player see this?
+function step(dt) {
+  now += dt;
+  if (playing) { if (!locked && (edge.x || edge.y)) look(edge.x * 520 * dt, edge.y * 300 * dt); walk(dt); }
+  if (posing) return showroom(dt); const b = S.bob ? 1 : 0, bob = { x: Math.sin(me.walk) * 0.016 * b, y: -Math.abs(Math.cos(me.walk)) * 0.018 * b }; if (shake > jolt + 0.3) input.shake(shake * 0.5, 0.5, 140 + shake * 90); shake = Math.max(0, shake - dt * 2.4); jolt = shake; const j = () => (Math.random() - 0.5) * shake * 0.016 * S.shake;
+  cam.position.set(me.x + Math.cos(me.yaw) * bob.x * 0.7, me.y + EYE + bob.y, me.z - Math.sin(me.yaw) * bob.x * 0.7); cam.rotation.set(me.pitch + j(), me.yaw + j(), 0); cam.updateMatrixWorld();
+  if (grab) tug(dt); let wall = null; if (grab) { target = null; spot = grab; } else wall = aim(); const working = playing && !grab && scrape(dt, wall); if (grab) contact = null;
+  zoom += (tension * 0.11 - zoom) * Math.min(1, dt * (grab ? 6 : 8)); const fov = S.fov * (1 - zoom * Math.min(1, S.shake)); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = hands.cam.fov = fov; cam.updateProjectionMatrix(); hands.cam.updateProjectionMatrix(); }
+  if (playing) { sim.tick(dt); if ((checkAt -= dt) < 0) { checkAt = 1; feats.check(sim); } stare = target === room.dog.hit ? stare + dt : 0; if (stare > 60) feats.unlock('STARE'); if (working && (buzz -= dt) < 0) { buzz = 0.09; input.shake(sim.gear.powered ? 0.3 : 0.03, sim.gear.powered ? 0.45 : 0.16, 110); } } while (sim.events.length) react(sim.events.shift());
+  if (sim.phase === 'release') for (let i = 0; i < 7; i++) { const x = Math.random() * W, y = Math.random() * H, d = sim.depthAt(x, y); if (d < sim.floor) fx.flakes(x, y, 5, 16, paint.colourAt(d, x, y), 2); }
+  while (bots.length < sim.levels.crew) { const b = C.makeBot(bots.length); bots.push(b); scene.add(b); b.position.set(0, 1, 0.1); }
+  const v = new T.Vector3(); sim.crew.forEach((a, i) => { const b = bots[i]; if (!b) return; b.visible = sim.phase !== 'end'; paint.world(a.x, a.y, v); b.position.x = v.x; b.position.y = v.y; b.position.z += (v.z + 0.02 - b.position.z) * Math.min(1, dt * 9); let r = Math.atan2(-a.uy, a.ux) - b.rotation.z; r = Math.atan2(Math.sin(r), Math.cos(r)); b.rotation.z += r * Math.min(1, dt * 8); if (sim.canScrape && Math.random() < 0.2) fx.flakes(a.x + a.ux * 18, a.y + a.uy * 18, 1, 8, paint.colourAt(sim.depthAt(a.x, a.y), a.x, a.y)); });
+  if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working);
+  if (playing) { const p = room.trolley.position, on = sim.levels.radio ? station ?? sim.levels.radio : 0, beat = sound.radio(on, Math.max(0, 1 - Math.hypot(me.x - p.x, me.z - p.z) / 9)) || 0; room.radio.visible = sim.levels.radio > 0; room.cones.forEach(c => c.scale.set(1 + beat * 0.16, 1, 1 + beat * 0.16)); room.bars.forEach((l, i) => (l.visible = on > 0 && i < beat * 7 + Math.random() * 3)); }
+  if (burped && owed) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; room.update(dt, sim, target, cam.position); paint.update(dt); fx.update(dt, hooks); props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
+  const inside = Math.max(0, Math.min(1, -me.z / 2.5)); head.intensity = 0.25 + inside * 4.6; head.position.copy(cam.position); head.position.y += 0.08; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 2.9 - inside * 1.7; sound.space(playing ? inside * (0.3 + 0.7 * Math.min(1, -me.z / 14)) : 0);
+  hands.update(dt, sim, contact, !!working, now, bob, turn); turn.set(0, 0);
+  if (playing) { hud(); if (!$('note').hidden && (noteLeft -= dt) < 0) $('note').hidden = true; if (featLeft > 0 && (featLeft -= dt) <= 0) $('feat').hidden = true; if (gainLeft > 0 && (gainLeft -= dt) <= 0) $('gain').hidden = true; } if ((saveAt -= dt) < 0) { saveAt = 10; if (playing) store.soon(); } if (store.packing) store.pack();
+  gl.clear(); gl.render(scene, cam); gl.clearDepth(); gl.render(hands.scene, hands.cam);
+}
+// The title screen: the camera breathes, and the dog does what he likes.
+function showroom(dt) {
+  const w = cam.aspect < 1.2 ? 0.55 : 0; cam.position.set(OFF - 0.15 + Math.sin(now * 0.21) * 0.07, 0.98 + Math.sin(now * 0.33) * 0.03, -8.75 + w); cam.rotation.set(-0.1 + Math.sin(now * 0.27) * 0.006, -0.06 + Math.sin(now * 0.19) * 0.012, 0); cam.updateMatrixWorld(); cam.getWorldDirection(dir);
+  star.update(dt, sim, cam.position, false); paint.update(dt); sound.radio(1, 0.12); head.intensity = 4.2; head.position.copy(cam.position); head.position.y += 0.35; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 1.5; gl.clear(); gl.render(scene, cam);
+}
+
+settings.all(); await at(0.86); if (sim.phase === 'end') ink(); if (sim.phase === 'reveal' || (sim.phase === 'end' && !sim.signed)) note(C.NOTES[sim.era]);
+gl.domElement.addEventListener('webglcontextlost', e => { e.preventDefault(); store.save(); setTimeout(() => location.reload(), 900); }); // the graphics driver restarted: save, and start again from the title
+const rehearsed = C.rehearse(scene, loot); for (const g of [[scene, cam], [hands.scene, hands.cam]]) { await (gl.compileAsync ? Promise.race([gl.compileAsync(...g), new Promise(r => setTimeout(r, 6000))]) : gl.compile(...g)); await at(0.93); } // so nothing stutters the first time it appears
+gl.setScissorTest(true); gl.setScissor(0, 0, 1, 1); gl.clear(); gl.render(scene, cam); gl.setScissorTest(false); rehearsed(); // shadows are only got ready by drawing them
+title(); step(0.016); await C.loading.finish(); last = performance.now(); requestAnimationFrame(frame); if (globalThis.desktop) { sound.start(); desktop.ready(); }
+
+// For the browser console: coats.give(5000), coats.skip() to finish an era, coats.jump(7) to start any era (0 to 17).
+globalThis.coats = { get density() { return density; }, sim, me, paint, room, props, sound, phone, rip: () => { spot = sim.spots[0]; if (spot) rip(); }, strips, get grab() { return grab; }, fx, loot, hands, cam, gl, play: () => { stage(false); enter(); }, pause, title, menu, settings, feats, input, star, scene, head, step, press: on => { press = on; armed = true; }, give(n) { sim.pay(n); },
+  skip() { if (sim.nextEra()) paint.setEra(); note(null); sim.phase = 'release'; sim.releaseT = 0; },
+  jump(k) { if (posing) stage(false); sim.era = k; const d = sim.start; sim.depth.fill(d); sim.sum = d * W * H; sim.exposed = 0; sim.phase = 'scrape'; sim.dirty = true; sim.splashes = []; sim.bury(); paint.setEra(); note(null); me.z = Math.max(-C.deep(d) + 1.3, -98); me.x = 0.2; } };
+}
+}
