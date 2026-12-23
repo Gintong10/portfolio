@@ -26,7 +26,7 @@ h1, h2, p, dl, dd { margin: 0; }
 #phone { right: 22px; bottom: 22px; width: min(360px, 40vw); padding: 11px 17px 14px; border-radius: 20px 20px 5px 20px; background: #35c759; color: #06240f; box-shadow: 0 10px 28px #0008; font-size: 18px; line-height: 1.32; animation: buzz .42s; }
 #from { font: 600 17px/1.2 var(--big); } #text { overflow-wrap: anywhere; }
 @keyframes buzz { 0% { transform: translateY(26px); opacity: 0; } 30% { transform: translate(5px, 0); opacity: 1; } 50% { transform: translateX(-5px); } 70% { transform: translateX(4px); } 85% { transform: translateX(-2px); } }
-#gain { left: 50%; top: 58%; translate: -50% 0; font: 700 62px/1 var(--big); font-variant-numeric: tabular-nums; color: #fff; -webkit-text-stroke: 9px #1d5c3a; paint-order: stroke fill; animation: gain .32s cubic-bezier(.2, 1.7, .4, 1); } #gain.big { font-size: 118px; color: #ffe14a; -webkit-text-stroke: 14px #8c1f45; animation-duration: .55s; }
+#gain { left: 50%; top: 58%; translate: -50% 0; font: 700 62px/1 var(--big); font-variant-numeric: tabular-nums; color: #fff; -webkit-text-stroke: 9px #1d5c3a; paint-order: stroke fill; animation: gain .32s cubic-bezier(.2, 1.7, .4, 1); } #gain.big { font-size: 118px; color: #ffe14a; -webkit-text-stroke: 14px #8c1f45; animation-duration: .55s; } #gain.huge { top: 62%; font-size: 200px; -webkit-text-stroke-width: 22px; animation-duration: .8s; }
 @keyframes gain { from { transform: scale(.3) rotate(-7deg); } }
 @keyframes pulse { 35% { transform: scale(1.14); } } .pulse { animation: pulse .25s; }
 

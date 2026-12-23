@@ -2,6 +2,9 @@
 {
 const C = globalThis.Coats, { W, H } = C, N = W * H, TILE = 40, ACROSS = W / TILE, DOWN = H / TILE, CLEAR_AT = 0.88, RELEASE_TIME = 1.6;
 const GIVES = [0.07, 0.15, 0.27, 0.43, 1]; // how much of a strip is loose after each time it gives
+const NEED = [45, 60, 78, 100]; // how far past the stuck edge you have to drag it before it gives, in cells
+C.stretch = (s, hand) => Math.max(0, Math.min(1, (hand - s.at) / NEED[Math.min(3, s.gave)])); // 0 to 1, how close that is
+C.going = s => s.at < s.len * GIVES[s.gave]; // it has given, and is still coming away
 // Half the width of a strip, in cells, a cells from the edge of the wall. Narrow where it starts, then wide, then a ragged point.
 C.stripWide = (s, a) => { const u = Math.max(0, Math.min(1, a / s.len)), e = Math.min(1, u * 1.9), t = Math.max(0, (u - 0.78) / 0.22); return s.half * (0.42 + 0.72 * e * (2 - e)) * Math.sqrt(1 - t * t) + Math.sin(a * 0.06 + s.seed) * 4 * (1 - t); };
 
@@ -37,8 +40,8 @@ C.Sim = class Sim {
     this.money = 0; this.earned = 0; this.bucket = 0; this.time = 0; this.tool = 0;
     this.levels = Object.fromEntries(C.UPGRADES.map(u => [u.id, 0]));
     this.cooldown = 0; this.releaseT = 0; this.carry = 0; this.luck = 0; this.dir = [1, 0]; this.direct = false;
-    this.splashes = []; this.crew = []; this.events = []; this.signed = false; this.ink = []; this.curios ??= []; this.sent = []; this.shifts ??= 0;
-    this.stats = { fed: 0, pets: 0, rips: 0, bills: 0, cans: 0, chunks: 0, burps: 0 }; this.spots = []; this.nextSpot = 40; this.pecker = { x: W / 2, y: H / 2, wait: 2 }; this.goat = { wait: 12, x: W / 2, warned: false }; this.bury();
+    this.splashes = []; this.events = []; this.signed = false; this.ink = []; this.curios ??= []; this.sent = []; this.shifts ??= 0;
+    this.stats = { fed: 0, pets: 0, rips: 0, bills: 0, cans: 0, chunks: 0, burps: 0, huge: 0 }; this.spots = []; this.nextSpot = 40; this.pecker = { x: W / 2, y: H / 2, wait: 2 }; this.goat = { wait: 12, x: W / 2, warned: false }; this.bury();
   }
 
   // ---- money in the paint. x, y: cells. d: depth in coats. v: dollars. a: angle.
@@ -48,11 +51,12 @@ C.Sim = class Sim {
     this.hide = (l, q = r()) => { let tries = 0; do Object.assign(l, { x: 30 + r() * (W - 60), y: 26 + r() * (H - 56), d: this.start + span * (0.05 + q * 0.87), a: (r() - 0.5) * 1.3 }); while (++tries < 40 && this.loot.some(o => Math.hypot(o.x - l.x, (o.y - l.y) * 1.5) < 62)); this.loot.push(l); return l; };
     if (!this.era) { [5, 5, 5, 20, 20, 20, 20, 100, 100].forEach((v, i) => this.hide({ v }, i / 9)); Object.assign(this.loot[0], { x: 285, y: 170, d: 1.1 }); Object.assign(this.loot[1], { x: 400, y: 215, d: 2.2 }); this.hide({ v: 100, big: 1 }, 0.9); } // two easy ones, near where you start
     else { const n = 10 + this.levels.nose; for (let i = 0; i < n; i++) { const q = (i + r()) / n; this.hide({ v: this.bill(q) }, q); } this.hide({ v: this.bill(2.6), big: 1 }, 0.55 + r() * 0.4); }
+    if (this.era === C.HUGE.era) this.loot.push({ v: C.HUGE.v, big: 1, huge: 1, x: W / 2 + (r() - 0.5) * 90, y: H / 2 + (r() - 0.5) * 70, d: this.start + span * 0.62, a: (r() - 0.5) * 0.2 });
     for (const q of C.CURIOS) if (q.era === this.era && !this.curios.includes(q.id)) this.hide({ k: q.id });
   }
   bill(q) { const v = (this.floor - this.start) * 100 * this.value * 0.038 * (0.3 + 1.4 * q); return C.BILLS.reduce((a, b) => (Math.abs(Math.log(b / v)) < Math.abs(Math.log(a / v)) ? b : a)); } // the nearest real bill
-  uncovered(l) { let n = 0; const c = Math.cos(l.a), s = Math.sin(l.a); for (let i = -3; i <= 3; i++) for (let j = -1; j <= 1; j++) { const z = l.k ? C.CURIO : C.BILL, u = i * z.w * 0.15, v = j * z.h * 0.36; if (this.depthAt(l.x + u * c - v * s, l.y + u * s + v * c) >= l.d) n++; } return n / 21; }
-  dig() { for (const l of [...this.loot]) if (this.uncovered(l) >= 0.62) { this.loot.splice(this.loot.indexOf(l), 1); if (l.k) this.curios.push(l.k); else { this.pay(l.v); this.stats.bills += l.v; } this.events.push({ type: l.k ? 'curio' : 'found', ...l }); } }
+  uncovered(l) { let n = 0; const c = Math.cos(l.a), s = Math.sin(l.a), z = l.k ? C.CURIO : l.huge ? C.HUGE : C.BILL, a = l.huge ? 6 : 3, b = l.huge ? 3 : 1; for (let i = -a; i <= a; i++) for (let j = -b; j <= b; j++) { const u = i / a * z.w * 0.45, v = j / b * z.h * 0.36; if (this.depthAt(l.x + u * c - v * s, l.y + u * s + v * c) >= l.d) n++; } return n / (2 * a + 1) / (2 * b + 1); }
+  dig() { for (const l of [...this.loot]) { const open = this.uncovered(l); if (l.huge) { const n = open / 0.62 * 6 | 0; if (n > (l.n | 0) && n < 6) this.events.push({ type: 'peek', n, x: l.x, y: l.y, d: l.d }); l.n = Math.max(n, l.n | 0); } if (open >= 0.62) { this.loot.splice(this.loot.indexOf(l), 1); if (l.k) this.curios.push(l.k); else { this.pay(l.v); this.stats.bills += l.v; if (l.huge) this.stats.huge++; } this.events.push({ type: l.k ? 'curio' : 'found', ...l }); } } }
 
   get start() { return this.era ? C.ERAS[this.era - 1].end : 0; }
   get floor() { return C.ERAS[this.era].end; }
@@ -79,7 +83,7 @@ C.Sim = class Sim {
   collect(removed) {
     const flakes = removed / N * 100, piped = this.direct ? 1 : this.levels.hose * C.RATE.hose;
     this.pay(flakes * (piped + C.RATE.dogs * this.levels.dogs) * this.value); // the other dogs lick up a share
-    this.bucket = Math.min(this.capacity, this.bucket + flakes * (1 - piped)); // full is full: the rest lands on the floor
+    const to = this.bucket + flakes * (1 - piped); this.bucket = this.heap ? to : Math.max(this.bucket, Math.min(this.capacity, to)); // full is full: the rest lands on the floor. Only strips and bubbles pile up over the rim
   }
   pour() { const big = this.stats.fed > 5 && Math.random() < 0.07, got = this.worth * (big ? 3 : 1); this.pay(got); this.bucket = 0; this.stats.fed++; if (big) this.stats.burps++; return { got, big }; } // now and then, a big one
 
@@ -144,18 +148,11 @@ C.Sim = class Sim {
 
   tryLuck(x, y, half) {
     if (x < 0 || y < 0 || x >= W || y >= H) return;
-    if (Math.random() < this.levels.peel * 0.02) return this.peel(x, y, half);
     if (Math.random() < this.levels.brittle * 0.06) { const a = Math.random() * Math.PI * 2; this.chunk(x + Math.cos(a) * half, y + Math.sin(a) * half, 10 + half * (0.6 + Math.random() * 0.5)); }
   }
   chunk(x, y, r) {
     const d = this.depthAt(x, y), amt = this.power * 3;
     if (this.carve(x, y, r * 1.35, (dx, dy, n) => Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.7 < 1 ? amt : 0)) this.events.push({ type: 'chunk', x, y, r, d });
-  }
-  peel(x, y, half) {
-    const w = Math.min(70, half * 0.8 + 10), h = 60 + Math.random() * 60, cy = Math.min(H - h * 0.5, y + h * 0.6), amt = this.power * 5, look = [];
-    for (let j = 0; j < 24; j++) for (let i = 0; i < 12; i++) look.push(this.depthAt(x - w + 2 * w * i / 11, cy - h + 2 * h * j / 23)); // paint as it was, for the falling sheet
-    const d = this.depthAt(x, cy);
-    if (this.carve(x, cy, Math.max(w, h) * 1.1, (dx, dy, n) => Math.abs(dx) / w + (n - 1) * 0.35 < 1 && Math.abs(dy) / h + (n - 1) * 0.12 < 1 ? amt : 0)) this.events.push({ type: 'peel', x, y: cy, w, h, d, look });
   }
 
   splash(x, y) { // a thrown can has hit the wall
@@ -178,26 +175,26 @@ C.Sim = class Sim {
   look(s) { const R = s.half * 1.25, from = s.looks ? s.at : -1; s.look ??= new Float32Array(9 * 46); for (let j = 0; j < 46; j++) { const a = s.len * j / 45; if (a > from) for (let i = 0; i < 9; i++) { const o = R * (i / 4 - 1); s.look[j * 9 + i] = this.depthAt(Math.max(0, Math.min(W - 1, s.x0 + s.ux * a - s.uy * o)), Math.max(0, Math.min(H - 1, s.y0 + s.uy * a + s.ux * o))); } } s.looks = (s.looks ?? 0) + 1; }
   get wrench() { return Math.max(this.layer * 1.4, this.power * 7 * Math.min(1, this.half / 14) * (1 + 0.12 * this.levels.damp)); } // how much paint comes off with a corner or a bubble
   tear(s, to) { // free the strip from where it is to `to`. Every cell comes away once
-    const from = s.at || -60, mid = (Math.max(0, from) + to) / 2, amt = this.wrench; this.direct = true;
+    const from = s.at || -60, mid = (Math.max(0, from) + to) / 2, amt = this.wrench; this.heap = true;
     this.carve(s.x0 + s.ux * mid, s.y0 + s.uy * mid, Math.hypot(s.half * 1.3 + 10, (to - Math.max(0, from)) / 2 + 12), (dx, dy, n) => { const a = dx * s.ux + dy * s.uy + mid + (n - 1) * 18; return a >= from && a < to && Math.abs(dy * s.ux - dx * s.uy) + (n - 1) * 15 < C.stripWide(s, a) ? amt : 0; });
-    this.direct = false; s.at = to; s.x = Math.max(0, Math.min(W - 1, s.x0 + s.ux * (to + 8))); s.y = Math.max(0, Math.min(H - 1, s.y0 + s.uy * (to + 8)));
+    this.heap = false; s.at = to; s.x = Math.max(0, Math.min(W - 1, s.x0 + s.ux * (to + 8))); s.y = Math.max(0, Math.min(H - 1, s.y0 + s.uy * (to + 8)));
   }
-  // Pull. It holds, then gives a little, then holds again, less each time, then goes. tug: 0 to 1, how hard you are yanking.
-  pull(s, dt, tug = 0) {
+  // Pull. It stretches as far as you drag it, gives a little, then holds again, less each time, then goes. hand: where you have dragged the loose end to, in cells along the strip.
+  pull(s, dt, hand) {
     if (!this.canScrape || !this.spots.includes(s)) return false; const goal = s.len * GIVES[s.gave];
     if (s.at < goal) { const last = s.gave === GIVES.length - 1; s.v = Math.max(190, s.v + dt * (last ? 640 : 300)); this.tear(s, Math.min(goal, s.at + s.v * dt)); if (s.at >= goal) { s.v = 0; if (last) this.off(s); } }
-    else if ((s.strain += dt * (0.72 + 1.1 * tug) * (1 + 0.28 * s.gave)) >= 1) { s.strain = 0; s.gave++; this.events.push({ type: 'gave', s, n: s.gave }); }
+    else { const to = C.stretch(s, hand); s.strain += Math.max(-dt * 6, Math.min(dt * (5.5 - 0.7 * s.gave), to - s.strain)); if (s.strain > 0.999) { s.strain = 0; s.gave++; this.events.push({ type: 'gave', s, n: s.gave }); } } // even a flick of the wrist has to crack it first
     return true;
   }
   off(s) { this.spots.splice(this.spots.indexOf(s), 1); this.stats.rips++; this.events.push({ type: 'torn', s }); }
   rip(s) { // all at once: bubbles, and corners for the bot that measures the game
     if (!this.spots.includes(s) || !this.canScrape) return false; if (s.kind === 'corner') { this.tear(s, s.len); this.off(s); return true; }
-    this.spots.splice(this.spots.indexOf(s), 1); this.stats.rips++; const { x, y } = s, amt = this.wrench, r = 56 + this.levels.damp * 3, d = this.depthAt(x, y); this.direct = true;
-    this.carve(x, y, r * 1.3, (dx, dy, n) => { const q = Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.35; return q < 1 ? amt * 1.5 * Math.min(1, (1 - q) * 3) : 0; }); this.events.push({ type: 'pop', x, y, r, d }); this.direct = false; return true;
+    this.spots.splice(this.spots.indexOf(s), 1); this.stats.rips++; const { x, y } = s, amt = this.wrench, r = 56 + this.levels.damp * 3, d = this.depthAt(x, y); this.heap = true;
+    this.carve(x, y, r * 1.3, (dx, dy, n) => { const q = Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.35; return q < 1 ? amt * 1.5 * Math.min(1, (1 - q) * 3) : 0; }); this.events.push({ type: 'pop', x, y, r, d }); this.heap = false; return true;
   }
   helpers(dt) {
     const L = this.levels, near = (x, y, r, amt) => { const d = this.depthAt(x, y); if (this.carve(x, y, r * 1.3, (dx, dy, n) => (Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.6 < 1 ? amt : 0))) this.stats.chunks++; return d; }; this.direct = true;
-    this.spots = this.spots.filter(s => s.held || this.depthAt(s.x, s.y) < this.floor); for (const s of this.spots) s.age += dt; if (this.stats.rips || this.coats > 0.15) this.nextSpot -= dt * (1 + 0.25 * L.damp); if (this.nextSpot <= 0) { this.nextSpot = 32 + Math.random() * 36; if (this.spots.length < 3) this.spawn(); }
+    this.spots = this.spots.filter(s => s.held || this.depthAt(s.x, s.y) < this.floor); for (const s of this.spots) { s.age += dt; if (s.strain && !s.held) s.strain = Math.max(0, s.strain - dt * 5); } if (this.stats.rips || this.coats > 0.15) this.nextSpot -= dt * (1 + 0.25 * L.damp); if (this.nextSpot <= 0) { this.nextSpot = 32 + Math.random() * 36; if (this.spots.length < 3) this.spawn(); }
     if (L.pecker && (this.pecker.wait -= dt) <= 0) { const p = this.pecker; p.wait = 3.4 / (1 + 0.25 * (L.pecker - 1)); const r = 18 + this.half * 0.3, d = near(p.x, p.y, r, this.power * 3); this.events.push({ type: 'peck', x: p.x, y: p.y, r, d }); if (Math.random() < 0.4) [p.x, p.y] = this.thickest(12, p); }
     if (L.termites) for (let n = L.termites * 9 * dt + Math.random(); n >= 1; n--) near(Math.random() * W, Math.random() * H, 9, this.power * 1.1);
     if (L.goat) { const g = this.goat; g.wait -= dt; if (g.wait < 1.3 && !g.warned) { g.warned = true; g.x = Math.max(70, Math.min(W - 70, this.thickest(6)[0])); this.events.push({ type: 'charge', x: g.x }); } if (g.wait <= 0) { g.warned = false; g.wait = 26 - 2 * L.goat; const y = H - 110, r = 62 + L.goat * 7, d = near(g.x, y, r, Math.max(this.layer * 1.2, this.power * 9)); this.events.push({ type: 'bonk', x: g.x, y, r, d }); } }
@@ -212,24 +209,10 @@ C.Sim = class Sim {
     return best;
   }
 
-  moveCrew(dt) {
-    while (this.crew.length < this.levels.crew) this.crew.push({ x: Math.random() * W, y: H * Math.random(), tx: W / 2, ty: H / 2, ux: 1, uy: 0, carry: 0 });
-    const half = 9 + this.half * 0.4, amt = this.power * C.RATE.crew / 3; this.direct = true; // bots send flakes down their own tube
-    for (const a of this.crew) {
-      let dx = a.tx - a.x, dy = a.ty - a.y, dist = Math.hypot(dx, dy);
-      if (dist < 6) { [a.tx, a.ty] = this.thickest(26, a); const ex = a.tx - a.x, ey = a.ty - a.y, e = Math.hypot(ex, ey) || 1;
-        a.tx = Math.max(12, Math.min(W - 12, a.tx + ex / e * 50)); a.ty = Math.max(12, Math.min(H - 12, a.ty + ey / e * 50)); dx = a.tx - a.x; dy = a.ty - a.y; dist = Math.hypot(dx, dy) || 1; }
-      a.ux = dx / dist; a.uy = dy / dist; const step = Math.min(dist, 240 * dt), gap = this.spacing(half, false); let at = gap - a.carry;
-      for (; at <= step; at += gap) this.stamp(a.x + a.ux * at, a.y + a.uy * at, a.ux, a.uy, half, false, amt);
-      a.carry = gap - (at - step); a.x += a.ux * step; a.y += a.uy * step;
-    }
-    this.direct = false;
-  }
-
   tick(dt) {
     if (this.phase === 'release') { this.release(dt); return this.dig(); }
     if (!this.canScrape) return;
-    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.moveCrew(dt); this.helpers(dt); this.dig();
+    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.helpers(dt); this.dig();
     for (const s of this.splashes) { const step = Math.min(dt, s.left), amt = this.power * (2 + this.levels.strip * C.RATE.splash) * step / 1.7; s.left -= dt;
       this.carve(s.x, s.y, s.r * 1.2, (dx, dy, n) => { const r = Math.sqrt(dx * dx + dy * dy) / s.r + (n - 1) * 0.5; return r >= 1 ? 0 : amt * n * Math.min(1, (1 - r) * 3); }); }
     this.splashes = this.splashes.filter(s => s.left > 0);
@@ -268,10 +251,11 @@ C.Sim = class Sim {
     const bin = atob(s.wall); if (bin.length !== N * 2) throw new Error('bad wall');
     this.reset(); Object.assign(this, { era: s.era, tool, money: +s.money || 0, earned: +s.earned || 0, bucket: +s.bucket || 0, time: +s.time || 0 });
     for (const u of C.UPGRADES) this.levels[u.id] = Math.max(0, Math.min(u.max, s.levels?.[u.id] | 0));
+    for (const [id, base, grow, max] of [['crew', 1200, 2.9, 10], ['peel', 2400, 2.5, 12]]) for (let l = Math.min(max, s.levels?.[id] | 0); l-- > 0;) this.money += Math.round(base * grow ** l); // upgrades that are gone, paid back
     if (s.v < 5) this.levels.swing = Math.min(16, Math.ceil((1 + 0.1 * (s.levels?.swing | 0) - C.RATE.slow) / C.RATE.swing)); // the game used to start fast, so nobody slows down
     const old = ['thimble', 'egg', 'teacup', 'can', 'bucket', 'bin', 'tub', 'skip', 'pool', 'silo', 'moon', 'box'], was = s.levels?.bucket | 0; this.levels.bucket = Math.max(0, C.BUCKETS.findIndex(b => b.id === (s.vessel ?? (s.v === 3 ? old[was] : old[Math.min(11, 4 + (was >> 1))]))));
     this.curios = (s.curios ?? []).filter(id => C.CURIOS.some(q => q.id === id)); this.sent = (s.sent ?? []).filter(Number.isInteger); if (s.v < 4) this.sent = C.TEXTS.map((m, i) => (m.c < this.start ? i : -1)).filter(i => i >= 0); for (const k in this.stats) this.stats[k] = +s.stats?.[k] || 0; this.shifts = s.shifts | 0; this.signed = !!s.signed; this.ink = Array.isArray(s.ink) ? s.ink.slice(0, 4000) : [];
-    this.bucket = Math.min(this.bucket, this.capacity);
+    if (s.v !== 5) this.bucket = Math.min(this.bucket, this.capacity);
     const whole = s.phase !== 'scrape', a = this.start, span = this.floor - a;
     for (let i = 0; i < N; i++) { const b = whole ? 65535 : bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8, d = b === 65535 ? this.floor : a + b / 65535 * span; this.depth[i] = d; this.sum += this.depth[i]; if (b === 65535) this.exposed++; }
     if (whole) this.loot = []; else if (Array.isArray(s.loot)) this.loot = s.loot.filter(l => (C.BILLS.includes(l?.v) || C.CURIOS.some(q => q.id === l?.k)) && [l.x, l.y, l.d, l.a].every(Number.isFinite)); else { this.bury(); this.loot = this.loot.filter(l => this.uncovered(l) < 0.3); } // older saves get theirs now

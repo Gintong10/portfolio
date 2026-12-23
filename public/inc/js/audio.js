@@ -80,6 +80,7 @@ C.Sound = class Sound {
   lick() { for (let i = 0; i < 4; i++) this.later(() => this.burst(700 + i * 160, 0.12, 0.08), 200 + i * 420); }
   boing() { this.slide(150, 560, 0.5, 0.16, 'triangle', 2400, 0, 26); }
   bigBurp() { this.slide(150, 52, 1.15, 0.5, 'sawtooth', 700, 0, 17); this.burst(240, 1, 0.24, 'lowpass'); this.later(() => this.boing(), 120); }
+  patter(k) { this.burst(2000 + Math.random() * 2800, 0.05, 0.03 + k * 0.1, 'highpass'); if (Math.random() < k) this.burst(520, 0.05, 0.06, 'lowpass'); } // flakes landing in the bucket
   pop() { this.slide(210, 940, 0.08, 0.35, 'sine', 5000); this.burst(2300, 0.3, 0.26); this.burst(700, 0.2, 0.22); }
   tock() { for (let i = 0; i < 5; i++) this.later(() => { this.burst(1900, 0.028, 0.13); this.note(780, 0, 0.03, 0.035, 'square'); }, i * 66); }
   hoof() { for (let i = 0; i < 9; i++) this.later(() => this.burst(480, 0.05, 0.05 + i * 0.022, 'lowpass'), 330 + i * 105); this.slide(420, 380, 0.5, 0.08, 'sawtooth', 1300, 0, 34); }
@@ -100,7 +101,6 @@ C.Sound = class Sound {
   hit(at, len, vol, freq, type = 'highpass') { const s = this.ctx.createBufferSource(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); s.buffer = this.buf; f.type = type; f.frequency.value = freq; g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0005, at + len); s.connect(f).connect(g).connect(this.air); s.start(at, Math.random()); s.stop(at + len); }
   yap(freq, at, len) { const o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(freq * 1.35, at); o.frequency.exponentialRampToValueAtTime(freq * 0.94, at + len * 0.6); f.type = 'bandpass'; f.frequency.value = 1050; f.Q.value = 1.1; g.gain.setValueAtTime(0.0005, at); g.gain.exponentialRampToValueAtTime(0.75, at + 0.016); g.gain.exponentialRampToValueAtTime(0.0005, at + len); o.connect(f).connect(g).connect(this.air); o.start(at); o.stop(at + len + 0.02); }
   chunk() { this.burst(700 + Math.random() * 500, 0.13, 0.3); this.note(120 + Math.random() * 40, 0, 0.1, 0.12, 'sine'); }
-  peel() { this.tearing(0.5, 0.95, 1.1, 2.1); this.burst(500, 0.3, 0.2); }
   slide(from, to, length, vol, type = 'sawtooth', cut = 1200, when = 0, wobble = 0) { // a pitch that moves: barks, burps, whines
     if (!this.ctx) return;
     const t = this.ctx.currentTime + when, o = this.ctx.createOscillator(), f = this.ctx.createBiquadFilter(), g = this.ctx.createGain(); o.type = type; f.frequency.value = cut;
@@ -110,8 +110,8 @@ C.Sound = class Sound {
   bark() { for (const w of [0, 0.2]) { this.slide(430, 190, 0.13, 0.26, 'sawtooth', 1500, w); this.later(() => this.burst(1100, 0.08, 0.16), w * 1000); } }
   found(rank) { this.burst(5200, 0.16, 0.12, 'highpass'); this.later(() => this.burst(4200, 0.12, 0.1, 'highpass'), 90); for (let i = 0; i < 3 + rank; i++) this.note(659 * 2 ** ([0, 4, 7, 12, 16, 19, 24, 28, 31, 36, 40][i] / 12), 0.05 + i * 0.065, 0.45, 0.07); }
   whine() { this.slide(620, 980, 0.28, 0.05, 'sine', 3000); this.slide(980, 700, 0.22, 0.04, 'sine', 3000, 0.27); }
-  munch() { for (let i = 0; i < 6; i++) this.later(() => { this.burst(1500 + Math.random() * 900, 0.055, 0.26); this.burst(380, 0.06, 0.2, 'lowpass'); }, 130 + i * 105); }
-  burp() { this.slide(128, 74, 0.46, 0.34, 'sawtooth', 620, 0, 13); this.burst(300, 0.3, 0.1, 'lowpass'); }
+  munch(secs = 0.45, heft = 0) { for (let i = 0; i < 6 + (secs - 0.45) / 0.105; i++) this.later(() => { this.burst(1500 + Math.random() * 900, 0.055, 0.26 + heft * 0.1); this.burst(380, 0.06, 0.2 + heft * 0.12, 'lowpass'); if (heft) this.burst(2600 + Math.random() * 2200, 0.16, 0.03 + heft * 0.13, 'highpass'); }, 130 + i * 105); if (heft > 0.15) this.later(() => this.slide(230, 80, 0.17, 0.16 + heft * 0.2, 'sine', 900), 300 + secs * 1000); } // bites, the rattle of flakes, and one big swallow
+  burp(heft = 0) { this.slide(128 - heft * 34, 74 - heft * 18, 0.46 + heft * 0.4, 0.34 + heft * 0.08, 'sawtooth', 620, 0, 13); this.burst(300, 0.3 + heft * 0.3, 0.1, 'lowpass'); }
   coins(n) { for (let i = 0; i < n; i++) this.note(1180 * [1, 1.125, 1.25, 1.5][i % 4] * (i > 7 ? 1.5 : 1), 0.3 + i * 0.05, 0.2, 0.055); }
   step(tunnel) { this.burst(tunnel ? 300 : 210, 0.09, 0.09, 'lowpass'); }
   clunk() { this.note(150, 0, 0.09, 0.12, 'square'); this.burst(900, 0.06, 0.12); }

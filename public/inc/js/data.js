@@ -16,32 +16,32 @@ C.ERAS = [
     paints: [['#dfe3e0','Superhost White'],['#9fb3a4','Sage, Obviously'],['#f2e4d8','Oat Milk'],['#2f3437','Chalkboard Wall'],['#d8b9a5','Terracotta But Make It Pale'],['#e8e8e4','Cleaning Fee'],['#b7c7d6','Coastal, Inland'],['#f6efe2','Checkout 10am'],['#c9a38a','Copper Accent'],['#6f7f78','Fern Shadow'],['#ebe7dd','Four Stars']] },
   { art: 'bedroom', year: '1994', name: "Maya's room", end: 75, hard: 51.8,
     paints: [['#2a9d9b','Dial-Up Teal'],['#f2b08c','Sponged Peach',2],['#7a4fa3','Grape Soda'],['#e8648f','Mall Pink'],['#9fd6c2','Seafoam',1],['#d9e04e','Neon Regret'],['#3f6fb5','Shoulder Pad Blue'],['#f5cfc4','Miami Stripe',1],['#b5839b','Mauve'],['#23303f','Synth Black'],['#eadbc3','Almond']] },
-  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 115,
+  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 150,
     paints: [['#ff5fa2','Leotard'],['#2ec4d6','Hydration'],['#ffd23f','Headband',1],['#7b4bd1','Lactic Acid'],['#f4f0ff','Towel'],['#ff8a3d','Feel The Burn',3],['#1f2a5c','VHS Blue'],['#5de0a0','Mint Sweat',2],['#e8336d','Knee Injury'],['#c9b8ff','Cool Down'],['#2b2b33','Mirror Tint']] },
-  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 234,
+  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 290,
     paints: [['#d99a2b','Harvest Gold'],['#77853a','Avocado'],['#c9541e','Burnt Orange',3],['#6b4226','Shag Brown'],['#f0dfb4','Fondue'],['#e0b52f','Mustard',1],['#49b0a8','Diner Turquoise'],['#f0a39c','Milkshake Pink',2],['#a63a22','Station Wagon Red'],['#bfe0cd','Mint Fridge'],['#f3e6cc','New Baby Cream']] },
-  { art: 'shelter', year: '1962', name: 'The fallout shelter', end: 1000, hard: 518,
-    paints: [['#8fa37e','Canned Peas'],['#d9c58f','Canned Peaches'],['#5c6b73','Bunker Grey'],['#e2b23a','Caution',1],['#a9b7a4','More Canned Peas'],['#7a3b2e','Rust, Probably'],['#f0ead2','Powdered Milk'],['#3d4f4a','Submarine'],['#c98f5a','Canned Dog, For The Dog'],['#b8c4c2','Filtered Air'],['#2a2f2c','Lights Out Drill']] },
-  { art: 'blackout', year: '1944', name: 'Blackout', end: 2300, hard: 1580,
-    paints: [['#7c8a6a','Ration Green'],['#23262b','Blackout'],['#ddd0ab','Distemper Cream'],['#745a3e','Utility Brown'],['#8f979a','Air Raid Grey'],['#3b8f7b','Deco Jade',3],['#d8909a','Flapper Rose'],['#b8913d','Gilt',1],['#1f3b57','Speakeasy Blue'],['#b9cfae','Eau de Nil',2],['#8b2f2f','Parlour Red']] },
-  { art: 'speakeasy', year: '1929', name: 'The speakeasy', end: 5000, hard: 4170,
-    paints: [['#12382f','Bottle Green'],['#d4af5a','Not Brass, Officer',3],['#1a1416','Back Room'],['#7d1f2d','Illegal Cherry'],['#efe3c4','Piano Key'],['#254a63','Bathtub Gin'],['#b87a3d','Whiskey, Medicinal'],['#3b1f3a','Velvet Rope'],['#d9c7a8','Cigar Air'],['#0f5c55','Peacock',2],['#8a6b2f','Bribe']] },
-  { art: 'victorian', year: '1891', name: 'The house is built', end: 10000, hard: 13500,
+  { art: 'victorian', year: '1891', name: 'The house is built', end: 1000, hard: 518,
     paints: [['#1b1a1d','Mourning Black'],['#6e1f22','Oxblood'],['#e5ddc8','Lead White'],['#1f3f66','Prussian Blue'],['#6a4a35','Mummy Brown'],['#4f9a83','Verdigris'],['#d3b15a','Whale Oil'],['#b0413a','Madder'],['#33519a','Smalt'],['#2c2622','Bone Black'],['#efe4c6','Buttermilk']] },
-  { art: 'warning', year: '1702', name: 'Before the house', end: 19000, hard: 30900,
-    paints: [['#2a2320','Soot'],['#c58a35','Yellow Ochre'],['#e9e0cd','Chalk'],['#8c3b22','Red Earth'],['#4b3a30','Burnt Bone'],['#b9a58a','River Clay'],['#a8402b','Blood and Milk'],['#6f8a86','Wet Slate'],['#d9a55a','Someone Else\u2019s Gold'],['#171311','Pitch'],['#9c2a1c','First Red']] },
-  { art: 'master', year: '1503', name: 'The old master', end: 34000, hard: 97300,
+  { art: 'master', year: '1503', name: 'The old master', end: 2300, hard: 1580,
     paints: [['#6b5a3a','Umber'],['#3f5a45','Tuscan Fog'],['#c2a469','Old Varnish'],['#8a3f2a','Sienna, Burnt'],['#2c3a4a','Lapis, Budget'],['#d8c49a','Vellum'],['#50402a','Umber Again'],['#9a7f4f','Patron Gold'],['#38291c','Even More Umber'],['#b56a4a','Blushing Monk'],['#746a4c','Smudge']] },
-  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 58000, hard: 371000,
+  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 5000, hard: 4170,
     paints: [['#2340a0','Monastery Blue'],['#d3a62c','Gold Leaf',2],['#b52a24','Rubric Red'],['#efe2c0','Calfskin'],['#2f6b3a','Dragon'],['#1e1a18','Oak Gall Ink'],['#8b5fa3','Bishop'],['#e8d39a','Margin'],['#6a3b22','Turnip Stew'],['#4a87b8','Peasant Sky'],['#c9b48c','Plague Beige']] },
-  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 95000, hard: 805000,
+  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 13500,
     paints: [['#a83226','Pompeii Red'],['#e9dfc9','Marble Dust'],['#1f1c1b','Basalt'],['#d99a3a','Garum'],['#4f7a86','Bath House'],['#c76b4a','Roof Tile'],['#f3ebd8','Toga'],['#6d2a3f','Tyrian, Expensive'],['#87906a','Olive'],['#b4b0a6','Ash'],['#3a3432','More Ash']] },
-  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 150000, hard: 2.45e6,
+  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 30900,
     paints: [['#d9a441','Pharaoh'],['#1f7f8c','Faience'],['#b9502f','Desert Noon'],['#f0dcaa','Papyrus'],['#22418f','Nile At Night'],['#2d2620','Kohl'],['#6fa86a','Reed'],['#e6c069','Sandwich, Sand'],['#8f3a28','Curse'],['#cfd8c4','Bandage'],['#3a5a4a','Crocodile']] },
-  { art: 'hands', year: 'No date', name: 'The hands', end: 230000, hard: 5.4e6,
+  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 97300,
+    paints: [['#c79a62','Ug'],['#4a3428','Ug, But Darker'],['#efe6cf','Mammoth Tooth'],['#d9552b','Fire, New'],['#2f2724','Fire, Finished'],['#a9c8d6','Glacier, Nearby'],['#8d877a','Rock'],['#b3a68c','Nicer Rock'],['#7a2f3a','Berry, Probably Fine'],['#6d5a3c','Bear, From Behind'],['#1f1a1c','Dark, Scary']] },
+  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 371000,
     paints: [['#1d5c63','Deep Water'],['#e0a458','Lion'],['#f2e6cf','Shell'],['#b5442e','Ember'],['#24324f','Night'],['#7fa99b','Lichen'],['#d9785a','Clay Pot'],['#f0c75e','Pollen'],['#5b2a3c','Old Wine'],['#a9c5cf','Ice Age'],['#2b1c17','Cave']] },
-  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 350000, hard: 6.4e6,
+  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 805000,
     paints: [['#5f8f3a','Fern'],['#c96f3a','Lava, Lukewarm'],['#3b5d50','Swamp'],['#e8c98a','Amber'],['#7b4a63','Bruised Plum'],['#a4b84a','Slime'],['#53403a','Mud'],['#f0a07a','Meteor Glow'],['#2f4858','Before Whales'],['#d6d2b0','Eggshell, Literally'],['#8c2f2f','Asteroid Tuesday']] },
+  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 2.45e6,
+    paints: [['#2b7f93','The Sea'],['#e2c48c','Beach, Unused'],['#4f9a83','Gill'],['#f08a5a','Salmon, Early'],['#1d4a63','The Deep End'],['#b7d6c4','Low Tide'],['#8a6a48','First Mud'],['#f3e6c8','Salt'],['#6f8f3a','Kelp'],['#d96a7a','Legs, New'],['#3a4f58','Wet Regret']] },
+  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 5.4e6,
+    paints: [['#9fb83a','Soup'],['#5e3b66','Thunder'],['#e0c23f','Broth'],['#39705a','Goo'],['#f2efc0','Lightning'],['#7fc29a','One Cell'],['#6fae88','Two Cells'],['#c4562e','Hot Bit'],['#3c2d4a','Sky, Unfinished'],['#c9d98a','Froth'],['#7d6a35','Bottom Of The Pan']] },
+  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 6.4e6,
+    paints: [['#fffbe6','Far Too Hot'],['#12101f','Nothing'],['#ff5a3c','Something'],['#3f2a8c','Space'],['#ffc83d','More Space'],['#e84fa0','Pink, By Accident'],['#1fb5c9','Hydrogen'],['#f0e9ff','Helium, Squeaky'],['#24407a','Everything'],['#ff9a4a','Everything Else'],['#1a1426','Nothing, Matte']] },
   { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 8.6e6,
     paints: [['#0a1cff','Blue Before Blue'],['#ffef3d','First Yellow'],['#ff2e63','Unnamed Pink'],['#00d9c0','Wet Light'],['#2a0a4a','The Dark Bit'],['#ff7a1a','Loud Orange'],['#f7f7ff','Nothing Yet'],['#8c1aff','Impossible Violet'],['#19e36b','Too Green'],['#101014','Before Light'],['#ff9ad5','Soft Alarm']] },
   { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 1.4e7,
@@ -61,17 +61,17 @@ C.NOTES = [
   ["1994. Maya's room.", 'A whole childhood, painted over in an afternoon. The height marks stop at eleven.'],
   ['1986. The aerobics studio.', 'There is a sweat outline on the floor. Nobody has claimed it.'],
   ['1973. Orange flowers.', 'Not wallpaper. Somebody painted every flower by hand, then married the person holding the ladder.'],
-  ['1962. The fallout shelter.', 'Supplies for one family, for two weeks, all of it peas.'],
-  ['1944. Blackout.', 'One mark for every day of waiting. The last row was never finished, which is the good ending.'],
-  ['1929. The speakeasy.', 'Officially a library. There is one book, and it is a bottle.'],
   ['1891. The house is built.', 'This should be the first coat. It has a door painted on it. The wall behind it is still paint.'],
-  ['1702. Stop here.', 'The house is 189 years younger than this warning. The dog cannot read, so he is fine.'],
   ['1503. The old master.', 'Four years of work. The model kept leaving to chase a pigeon.'],
   ['1340. The manuscript.', 'Eleven monks spent their lives on this page. The snail wins in every version.'],
   ['79. Beware of dog.', 'A clear warning in tile. You have already given him forty kilos of paint.'],
   ['1250 BC. The tomb.', 'The curse says whoever opens this wall will be asked to work weekends.'],
-  ['No date. The hands.', 'Twenty-three metres in. One of the hands is still wet, and one is a paw.'],
+  ['12,000 BC. The cave.', 'One bedroom. No windows. Some mammoth. The rent is three rocks, and Gary keeps the first rock.'],
+  ['40,000 BC. The hands.', 'Eleven metres in. One of the hands is still wet, and one is a paw.'],
   ['66 million BC. The dinosaurs.', 'They could have stopped the asteroid. They could not reach the top of the wall.'],
+  ['375 million BC. The first tenant.', 'A fish got up, walked out of the sea and asked to see the flat. Everyone has had to work since.'],
+  ['3.5 billion BC. The soup.', 'Everyone alive is one blob. It has split in two, to halve the rent.'],
+  ['13.8 billion BC. The big bang.', 'There was nothing at all. Then somebody shook the tin.'],
   ['Before dates. The painters.', 'Everyone who ever added a coat, brush in hand. They are all called Gary.'],
   ['After dates. The waiting room.', 'Now serving number 3. The magazines are also paint.'],
   ['One million. A job application.', 'Position: painter. Everything is filled in except your name.'],
@@ -105,12 +105,12 @@ C.TOOLS = [
   { id: 'hole',    name: 'Black hole',    half: 168, power: 1.8e6, swing: 3, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
   { id: 'needle2', name: 'Needle',        half: 200, power: 6e6,  swing: 10, reach: 5.98, blurb: 'The same needle. You were not ready', round: true, powered: true },
 ];
-const PRICE = [0, 3, 12, 35, 95, 280, 800, 2000, 5500, 14000, 32000, 60000, 120000, 220000, 420000, 850000, 1.6e6, 2.3e6, 4.5e6, 8e6, 1.3e7, 2.4e7, 4.5e7, 2e8]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
+const PRICE = [0, 3, 12, 35, 95, 280, 800, 2000, 5500, 14000, 28000, 36000, 80000, 200000, 420000, 850000, 1.6e6, 2.3e6, 4.5e6, 8e6, 1.3e7, 2.4e7, 4.5e7, 2e8]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
 const strength = t => t.half * t.power * (t.teeth ? 0.56 + 0.44 * t.gap : 1);
 C.needles = i => (C.TOOLS[i].id === 'needle2' ? 1 : strength(C.TOOLS[i]) / strength(C.TOOLS[0]));
 
 // slow: scraping speed before any coffee, where 1 is a brisk human. swing: what each coffee adds.
-C.RATE = { sharp: 1.25, wide: 0.08, slow: 0.35, swing: 0.15, dealer: 0.15, hose: 0.07, crew: 0.2, splash: 3, dogs: 0.12, hat: 0.05, radio: 0.03, curio: 0.02 };
+C.RATE = { sharp: 1.25, wide: 0.08, slow: 0.35, swing: 0.15, dealer: 0.15, hose: 0.07, splash: 3, dogs: 0.12, hat: 0.05, radio: 0.03, curio: 0.02 };
 const R = C.RATE, times = n => (n < 10 ? n.toFixed(1) : short(n)), pct = n => `${Math.round(n * 100)}%`, faster = l => `${+((R.slow + R.swing * l) / R.slow).toFixed(1)}x`;
 const short = C.short = n => n < 10000 ? Math.floor(n).toLocaleString('en-US') : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0)}k` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e8 ? 2 : 0)}M` : n < 1e12 ? `${(n / 1e9).toFixed(n < 1e11 ? 2 : 0)}B` : `${(n / 1e12).toFixed(2)}T`;
 C.power = n => (n < 9.95 ? `${+n.toFixed(1)}` : short(Math.round(n))); // needle power. Small ones keep a decimal, so that the first coffee shows
@@ -136,6 +136,7 @@ C.BUCKETS = [
 ];
 // Money buried in the paint: size in cells and the bills there are. bury() in sim.js decides which.
 C.BILL = { w: 38, h: 16 };
+C.HUGE = { era: 2, v: 50000, w: 380, h: 160 }; // one enormous bill, for when the shovel has stopped being exciting. It pays for the next three tools
 C.BILLS = [1, 5, 20, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1e6, 5e6, 1e7, 5e7, 1e8];
 
 // say: jokes, one per level, then round again.
@@ -147,8 +148,6 @@ C.UPGRADES = [
   { id: 'swing',  name: 'Coffee',         base: 2,     grow: 2.9,  max: 16, colour: '#7a5230', text: (l, done) => (done ? `Speed ${faster(l)}` : `Speed ${faster(l - 1)} → ${faster(l)}`), show: E(0), say: ['Decaf', 'Small', 'Regular', 'Large', 'Bucket', 'Intravenous', 'You can see sounds', 'You are the coffee'] },
   { id: 'brittle',name: 'Brittle paint',  base: 320,   grow: 2.4,  max: 14, colour: '#7a4fa3', text: l => `${pct(l * 0.06)} chance a chunk cracks off`, show: E(280), say: ['Insulted the paint', 'Told it about 2008', 'Read it the lease', 'Ignored its texts'] },
   { id: 'dealer', name: 'Dog school',     base: 480,   grow: 2.25, max: 16, colour: '#8c3b22', text: l => `Pays ${pct(l * R.dealer)} more`, show: E(450), say: ['Failed sitting', 'Failed staying', 'Passed tax law', 'Bit the teacher', 'Became the teacher', 'Honorary doctorate', 'Dishonorary doctorate'] },
-  { id: 'crew',   name: 'Scraper bot',    base: 1200,  grow: 2.9,  max: 10, colour: '#3f6fb5', text: l => l === 1 ? '1 bot crawls the wall' : `${l} bots crawl the wall`, show: E(1000), say: ['It thinks it is a car', 'They race when you look away', 'They have a union now', 'The union has demands'] },
-  { id: 'peel',   name: 'Lucky peel',     base: 2400,  grow: 2.5,  max: 12, colour: '#c9541e', text: l => `${pct(l * 0.02)} chance to pull a whole sheet`, show: E(1900), say: ['Like a sunburn, but good', 'The good kind of satisfying', 'Do not show anyone this'] },
   { id: 'strip',  name: 'Paint stripper', base: 3800,  grow: 2.5,  max: 12, colour: '#e8648f', text: l => `Throw it with ${C.key?.('throw') ?? 'F'}. Melts ${2 + l * R.splash} passes`, show: E(3200), say: ['Smells pink', 'Not that kind of stripper', 'Hot sauce, it turns out', 'Label just says no'] },
   { id: 'hat',    title: l => ['', 'Traffic cone', 'Propeller hat', 'Party hat', 'Hard hat', 'Wizard hat', 'Crown', 'Smaller dog'][l], base: 4200, grow: 3.4, max: 7, colour: '#d1477a', text: l => `A hat for the dog. Pays ${pct(l * R.hat)} more`, show: E(3300), say: ['Found it on a road', 'Does not help him fly', 'It is not his birthday', 'Safety third', 'He knows one spell', 'By divine mistake', 'Also needs a hat'] },
   { id: 'hose',   name: 'Vacuum hose',    base: 6500,  grow: 2.6,  max: 10, colour: '#49b0a8', text: l => `Sends ${pct(l * R.hose)} straight to the dog`, show: E(5500), say: ['He sleeps with it in', 'He thinks it is a snake', 'They are engaged'] },

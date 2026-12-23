@@ -48,20 +48,21 @@ C.Dog = class Dog {
     if (L.horns) { const card = std('#c1935c', 0.95), tape = std('#d9d2bd', 0.9); for (const k of [-1, 1]) { const c = add(h, new T.ConeGeometry(0.024, 0.1, 4), card, k * 0.055, 0.185, 0.01); c.rotation.z = -k * 0.35; box(h, 0.05, 0.012, 0.05, tape, k * 0.045, 0.14, 0.01).rotation.z = -k * 0.35; } for (let i = 0; i < 6; i++) ball(h, 0.02, std('#ffffff', 1), (i % 3 - 1) * 0.018, -0.075 - (i / 3 | 0) * 0.022, 0.1); }
     this.mouth = joint(h, 0, 0, 0.15); this.top = joint(h, 0.004, 0.142, -0.006); this.hats = []; if (L.fly) this.fly = ball(h, 0.0055, black, 0, 0.2, 0);
     this.hit = add(g, new T.BoxGeometry(0.58, 0.86, 0.58), new T.MeshBasicMaterial({ visible: false }), 0, 0.4, 0.02, false); this.hit.receiveShadow = false; this.hit.userData = { id: 'dog' };
-    Object.assign(this, { t: rand(0, 9), meal: 9, pet: 0, hop: 0, puff: 0, wag: 0, idle: 0, glance: 0, was: null, size: 1, act: null, actT: 0, wait: rand(5, 9), leap: 0, dizzy: 0, miss: 0, yaw: 0, roll: 0 });
+    Object.assign(this, { t: rand(0, 9), meal: 9, pet: 0, hop: 0, puff: 0, wag: 0, idle: 0, glance: 0, was: null, size: 1, act: null, actT: 0, wait: rand(5, 9), leap: 0, dizzy: 0, miss: 0, yaw: 0, roll: 0, hold: 0, gulp: 0, heft: 0 });
     C.weld(g, [this.body, this.belly, this.legs, this.tail, this.tag, this.head, this.jaw, this.tongue, this.flap, this.drool, this.dark, this.eyes, this.eyes.map(e => e.p), this.brow, this.ears, this.mouth, this.top, this.fly, this.hit, fur, lip]);
   }
 
-  eat(rgb, big) { Object.assign(this, { meal: 0, pet: 0, puff: 1, act: null, big, miss: Math.random() < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : 0 }); if (rgb) { this.muzzle.color.lerp(new T.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace), 0.65); this.fur.color.lerp(this.muzzle.color, 0.08); } }
+  eat(rgb, big, secs = 0, heft = 0) { Object.assign(this, { meal: 0, pet: 0, hold: Math.max(0, secs - 0.3), gulp: 0, heft, puff: Math.max(1, this.puff), act: null, big, miss: Math.random() < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : 0 }); if (rgb) { this.muzzle.color.lerp(new T.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace), 0.65); this.fur.color.lerp(this.muzzle.color, 0.08); } }
   stroke() { this.pet = 1; this.act = null; }
   wear(n) { while (this.hats.length < n) { const h = joint(this.top, 0, 0, 0), i = this.hats.length; h.up = HATS[i](h); C.weld(h, [h.spin, h.pup?.g]); h.scale.setScalar(1.12); this.hats.push(h); } while (this.hats.length > n) this.top.remove(this.hats.pop()); let y = 0; this.hats.forEach((h, i) => { h.position.set(Math.sin(i * 2.1) * 0.006, y, 0); y += h.up * 1.12; }); }
 
   // eye: where the player's head is. onFull, onBurp and onAct are set by main.js.
   update(dt, sim, eye, hover) {
     const t = (this.t += dt), fill = Math.min(1, sim.bucket / sim.capacity), full = sim.full, ease = k => 1 - Math.exp(-dt * k), kid = !!this.fixed; if (this.was === null) this.was = full; if (full && !this.was) { this.hop = 1; this.onFull?.(); } this.was = full;
-    const before = this.meal; this.meal += dt; if (before < BURP && this.meal >= BURP) { if (this.big) this.leap = 1e-4; this.onBurp?.(!!this.big); }
-    const m = this.meal, eating = m < MEAL + 0.25, chew = m > 0.16 && m < BURP - 0.1, burp = wave(m, BURP - 0.06, BURP + (this.big ? 0.8 : 0.32));
-    this.hop = Math.max(0, this.hop - dt * 1.3); this.pet = Math.max(0, this.pet - dt * 0.8); this.puff = Math.max(0, this.puff - dt * 0.12); this.dizzy = Math.max(0, this.dizzy - dt); this.fur.color.lerp(this.clean, dt * 0.004);
+    const before = this.meal; if (this.hold > 0 && this.meal >= 0.5) { this.hold -= dt; this.gulp += dt; } else this.meal += dt; // a big meal stays in the middle until it is all in
+    if (before < BURP && this.meal >= BURP) { if (this.big) this.leap = 1e-4; this.onBurp?.(!!this.big); }
+    const m = this.meal, bite = m + this.gulp, eating = m < MEAL + 0.25, chew = m > 0.16 && m < BURP - 0.1, burp = wave(m, BURP - 0.06, BURP + (this.big ? 0.8 : 0.32));
+    this.hop = Math.max(0, this.hop - dt * 1.3); this.pet = Math.max(0, this.pet - dt * 0.8); if (m < BURP) this.puff += (1 + this.heft * 1.2 - this.puff) * ease(3); else this.puff = Math.max(0, this.puff - dt * (0.12 + Math.max(0, this.puff - 1) * 0.3)); this.dizzy = Math.max(0, this.dizzy - dt); this.fur.color.lerp(this.clean, dt * 0.004);
     const want = this.fixed ?? Math.min(1.3, 1 + Math.log10(1 + sim.earned) * 0.032); this.size += (want - this.size) * ease(2); this.g.scale.setScalar(this.size);
     if (!kid) { if (this.hats.length !== (sim.levels.hat ?? 0)) this.wear(sim.levels.hat ?? 0); this.hats.forEach((h, i) => { h.rotation.z = Math.sin(t * 1.7 + i) * 0.03 + 0.05 * (i % 2 ? 1 : -1); if (h.spin) h.spin.rotation.y += dt * (4 + this.wag % 1 * 8 + (this.leap ? 40 : 0)); h.pup?.update(dt, sim, eye, false); }); }
 
@@ -72,7 +73,7 @@ C.Dog = class Dog {
     const v = this.head.parent.worldToLocal(eye.clone()).sub(this.head.position), near = v.length() < 4.5; if ((this.idle -= dt) < 0) { this.idle = rand(1.2, 4); this.glance = near ? rand(-0.2, 0.2) : rand(-0.8, 0.8); }
     let yaw = (near ? clamp(Math.atan2(v.x, v.z), -1.15, 1.15) : 0) + this.glance, pitch = near ? clamp(-Math.atan2(v.y, Math.hypot(v.x, v.z)) + fill * 0.16, -0.7, 0.4) : 0.05, roll = 0.13 + (hover && fill < 0.01 ? 0.35 : this.glance * 0.7), lie = 0, face = 0, spin = 0, snap = 0;
     if (this.miss && m < 0.42) { yaw += this.miss * 1.1; pitch -= 0.2; } // wrong way
-    if (chew) { pitch += Math.sin(m * 42) * 0.1; roll += Math.sin(m * 23) * 0.2; } if (burp) pitch -= burp * 0.6; if (this.pet) { pitch -= 0.25 * this.pet; roll = Math.sin(t * 7) * 0.2; }
+    if (chew) { pitch += Math.sin(bite * 42) * 0.1; roll += Math.sin(bite * 23) * 0.2; } if (burp) pitch -= burp * 0.6; if (this.pet) { pitch -= 0.25 * this.pet; roll = Math.sin(t * 7) * 0.2; }
     if (on('chase')) { const k = a / ACTS.chase; spin = Math.PI * 10 * k * k * (3 - 2 * k); yaw = 1.1; pitch = 0.2; }
     if (on('flop')) { lie = a > 0.25 && a < 2.7 ? 1 : 0; yaw = 0; pitch = 0; roll = 0; }
     if (on('sneeze')) { pitch = a < 0.55 ? -0.75 * a / 0.55 : 0.8; if (a > 0.55 && a - dt <= 0.55) this.hop = 0.6; }
@@ -83,7 +84,7 @@ C.Dog = class Dog {
     if (this.dizzy) { roll += Math.sin(t * 5) * 0.35; yaw += Math.cos(t * 5) * 0.2; }
     const r = this.head.rotation, k = ease(eating || snap ? 26 : 8); r.x += (pitch - r.x) * k; r.y += (yaw - r.y) * k; r.z += (roll - r.z) * k; this.head.position.z = this.at.z + wave(m, 0, 0.5) * 0.07 + snap * 0.03; this.head.position.y = this.at.y + wave(m, 0, 0.5) * 0.015 - (on('sleep') ? 0.03 : 0);
     // mouth: never quite shut
-    const pant = !eating && (fill > 0.35 || this.pet > 0 || this.dizzy) ? 0.24 + Math.sin(t * 17) * 0.07 : 0.1, open = m < 0.16 ? 0.8 : chew ? 0.36 + Math.sin(m * 42) * 0.34 : burp ? 0.95 * burp : on('howl') ? 0.6 : on('flop') && lie ? 0.4 : snap ? 0.75 : on('sneeze') && a < 0.55 ? 0.5 : pant; this.jaw.rotation.x += (open - this.jaw.rotation.x) * ease(34); this.dark.visible = this.jaw.rotation.x > 0.06;
+    const pant = !eating && (fill > 0.35 || this.pet > 0 || this.dizzy) ? 0.24 + Math.sin(t * 17) * 0.07 : 0.1, open = m < 0.16 ? 0.8 : chew ? 0.36 + this.heft * 0.25 + Math.sin(bite * 42) * 0.34 : burp ? 0.95 * burp : on('howl') ? 0.6 : on('flop') && lie ? 0.4 : snap ? 0.75 : on('sneeze') && a < 0.55 ? 0.5 : pant; this.jaw.rotation.x += (open - this.jaw.rotation.x) * ease(34); this.dark.visible = this.jaw.rotation.x > 0.06;
     const lick = on('lick') ? 1 : 0; this.tongue.rotation.x += ((lick ? -2.1 : 0.5) - this.tongue.rotation.x) * ease(10); this.tongue.rotation.y += ((lick ? -0.5 + Math.sin(a * 9) * 0.5 : 0.35) - this.tongue.rotation.y) * ease(12); this.flap.rotation.set(Math.sin(t * 17) * (pant > 0.12 ? 0.16 : 0.03) - burp * 1.2, 0, Math.sin(t * 2.3) * 0.13 + Math.sin(this.wag) * 0.1); this.flap.scale.y += ((burp ? 1.5 : lick ? 1.7 : 1) - this.flap.scale.y) * ease(14);
     const drip = (t * 0.23) % 1; this.drool.visible = !lick && !eating; this.drool.scale.set(1, 1 + drip * 7, 1); this.drool.position.y = -0.1 - drip * 0.022;
     // eyes: each has its own plans
@@ -93,10 +94,10 @@ C.Dog = class Dog {
       else if (on('stare')) { x = s * 0.15; y = 0; } else if (on('fly') && this.fly) { x = Math.sin(t * 2.6) * 0.7; y = -0.3 + s * 0.25; } else if (i) { x = clamp(v.x * 0.4, -0.5, 0.5) + 0.42 + Math.sin(t * 0.61) * 0.22; y = -0.42 + Math.sin(t * 0.83) * 0.25; } else { x = -0.5 + Math.sin(t * 0.47) * 0.3; y = 0.4 + Math.sin(t * 0.39 + 2) * 0.32; }
       e.p.rotation.y += (x - e.p.rotation.y) * ease(this.dizzy ? 30 : 7); e.p.rotation.x += (y - e.p.rotation.x) * ease(this.dizzy ? 30 : 7); e.shut += (shut - e.shut) * ease(38); const big = 1 + fill * 0.12 + this.hop * 0.15 + (this.leap ? 0.3 : 0); e.scale.set(big, big * (1 - e.shut * 0.9), big); }); this.brow.position.y = this.look.eyes[0][1] + this.look.eyes[0][3] + 0.026 + fill * 0.02 + this.hop * 0.03 - (this.eyes[0].shut > 0.6 ? 0.02 : 0);
     // ears, tail, legs, belly
-    this.ears.forEach((e, i) => { const s = i ? 1 : -1, q = s * ((chew ? Math.abs(Math.sin(m * 21)) * 0.5 : 0) + burp * 0.9 + (i ? 0.25 : 0) + fill * 0.16 + wave(this.hop, 0, 1) * 0.6 + (on('sneeze') && a > 0.55 ? Math.sin(a * 60) * 0.7 : 0)); e.rotation.z += (q - e.rotation.z) * ease(18); });
+    this.ears.forEach((e, i) => { const s = i ? 1 : -1, q = s * ((chew ? Math.abs(Math.sin(bite * 21)) * 0.5 : 0) + burp * 0.9 + (i ? 0.25 : 0) + fill * 0.16 + wave(this.hop, 0, 1) * 0.6 + (on('sneeze') && a > 0.55 ? Math.sin(a * 60) * 0.7 : 0)); e.rotation.z += (q - e.rotation.z) * ease(18); });
     this.wag += dt * (4 + fill * 15 + (this.pet > 0 ? 14 : 0) + (m > BURP && m < 3 ? 14 : 0)); this.tail.rotation.z = Math.sin(this.wag) * (0.4 + fill * 0.4 + (this.pet > 0 ? 0.3 : 0)); this.legs.forEach((l, i) => (l.rotation.x = lie ? -1.3 + Math.sin(t * 24 + i) * 0.05 : this.leap ? Math.sin(t * 40 + i * 2) * 0.9 : this.pet > 0 && i ? -0.7 + Math.sin(t * 34) * 0.4 : 0));
     this.roll += (lie * 1.62 - this.roll) * ease(lie ? 9 : 7); this.yaw += (face - this.yaw) * ease(4); let up = Math.abs(Math.sin(this.hop * Math.PI * 2)) * 0.05 * (this.hop > 0 ? 1 : 0) + Math.sin(Math.min(1.62, this.roll)) * 0.1, flip = 0; if (this.leap) { this.leap += dt / LEAP; if (this.leap >= 1) { this.leap = 0; this.dizzy = 1.6; this.onAct?.('land'); } else { up += Math.sin(this.leap * Math.PI) * 0.62; flip = -this.leap * Math.PI * 2; } }
-    const q = 1 + this.puff * 0.3 + (chew ? Math.sin(m * 21) * 0.03 : 0) - burp * 0.12 + (on('sleep') ? Math.sin(t * 2) * 0.05 : 0); this.belly.scale.set(1.1 * q, 0.94 * q, 1.02 * q * this.look.long);
+    const q = 1 + this.puff * 0.3 + (chew ? Math.sin(bite * 21) * (0.03 + this.heft * 0.04) : 0) - burp * 0.12 + (on('sleep') ? Math.sin(t * 2) * 0.05 : 0); this.belly.scale.set(1.1 * q, 0.94 * q, 1.02 * q * this.look.long);
     this.body.position.y = this.ground + up; this.body.rotation.set(flip, this.yaw + spin, this.roll + Math.sin(this.wag) * 0.022 * (fill + (this.pet > 0 ? 1 : 0)) + (this.dizzy ? Math.sin(t * 5) * 0.09 : 0)); this.body.scale.set(1 - burp * 0.05, 1 + burp * 0.07 + Math.sin(t * 2.4) * 0.008, 1);
     if (this.fly) this.fly.position.set(Math.cos(t * 2.6 + 1.57) * 0.21, 0.12 + Math.sin(t * 5.3) * 0.05, Math.sin(t * 2.6 + 1.57) * 0.19 + 0.03);
   }

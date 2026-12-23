@@ -134,7 +134,7 @@ C.Paint = class Paint {
   }
   mind(each) {
     const { sim, fussy, far } = this, mark = (x, y, r, v, d = 0) => { for (let j = Math.max(0, (y - r) / TILE | 0); j <= Math.min(DOWN - 1, (y + r) / TILE | 0); j++) for (let i = Math.max(0, (x - r) / TILE | 0); i <= Math.min(ACROSS - 1, (x + r) / TILE | 0); i++) { const t = j * ACROSS + i; if (far[t] + sim.moved[t] >= d && fussy[t] > v) fussy[t] = v; } };
-    fussy.fill(1); for (const l of sim.loot) mark(l.x, l.y, 24, 0.0005, l.d); for (const s of sim.spots) if (s.kind === 'corner') for (let a = 0; a < s.at + 70; a += 25) mark(s.x0 + s.ux * a, s.y0 + s.uy * a, s.half * 1.3, 0.001); else mark(s.x, s.y, 30, 0.001);
+    fussy.fill(1); for (const l of sim.loot) if (l.huge) for (let i = -2; i < 3; i++) mark(l.x + i * 76, l.y, 92, 0.0016, l.d); else mark(l.x, l.y, 24, 0.0005, l.d); for (const s of sim.spots) if (s.kind === 'corner') for (let a = 0; a < s.at + 70; a += 25) mark(s.x0 + s.ux * a, s.y0 + s.uy * a, s.half * 1.3, 0.001); else mark(s.x, s.y, 30, 0.001);
   }
 
   sides() { // floor, ceiling and both walls of the tunnel, hidden behind the face until it recedes

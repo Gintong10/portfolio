@@ -17,7 +17,7 @@ C.start = async function () {
 if (!gl) return C.loading.fail(globalThis.desktop ? 'This game needs a graphics card that can run WebGL 2. Updating the graphics driver usually fixes this.' : 'This game needs WebGL2, which this browser has turned off. Try a current version of Chrome, Firefox, Edge or Safari.');
 gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap; gl.toneMapping = T.CustomToneMapping; gl.toneMappingExposure = 1; gl.autoClear = false;
 scene = new T.Scene(); cam = new T.PerspectiveCamera(66, 1, 0.03, 130); scene.background = new T.Color('#1a1411'); scene.fog = new T.FogExp2('#2a1c14', 0.012); cam.rotation.order = 'YXZ';
-const at = C.loading.at, paint = new C.Paint(sim); await at(0.62); const room = new C.Room(scene); await at(0.7); const hands = new C.Hands(); await at(0.78); const fx = new C.Fx(scene, paint, sim), bots = []; scene.add(paint.group); const loot = new C.Loot(scene, paint, sim), props = new C.Props(scene, paint, sim, room, fx), strips = new C.Strips(scene, paint, sim, fx);
+const at = C.loading.at, paint = new C.Paint(sim); await at(0.62); const room = new C.Room(scene); await at(0.7); const hands = new C.Hands(); await at(0.78); const fx = new C.Fx(scene, paint, sim); scene.add(paint.group); const loot = new C.Loot(scene, paint, sim), props = new C.Props(scene, paint, sim, room, fx), strips = new C.Strips(scene, paint, sim, fx);
 paint.gl = gl; const shade = new C.Shade(gl, room.sun); scene.onBeforeRender = (_, s, c) => { paint.see(c, gl.domElement.height); shade.look(s, c); };
 const head = new T.SpotLight('#fff3df', 0, 30, 0.95, 0.9, 0.75); scene.add(head, head.target);
 const me = { x: 0.35, z: 2.75, y: 0, vy: 0, yaw: 0, pitch: -0.05, walk: 0, vx: 0, vz: 0 }, turn = new T.Vector2();
@@ -50,7 +50,7 @@ function title() { playing = false; $('hud').hidden = true; stage(true); documen
 
 // ---- the title scene: the dog, sitting in a tunnel that is not yours yet
 const star = new C.Dog(), OFF = 60, DEEP = 230000; star.g.position.set(OFF + 0.6, 0, -10.2); star.g.visible = false; scene.add(star.g); let posing = false;
-function stage(on) { if (posing === on) return; posing = on; paint.pose(on ? DEEP : null, OFF); star.g.visible = on; for (const o of [room.trolley, fx.mesh, ...bots]) o.visible = !on; $('note').style.visibility = ''; }
+function stage(on) { if (posing === on) return; posing = on; paint.pose(on ? DEEP : null, OFF); star.g.visible = on; for (const o of [room.trolley, fx.mesh]) o.visible = !on; $('note').style.visibility = ''; }
 star.onBurp = () => sound.burp();
 
 // ---- settings take effect at once, behind the menu
@@ -67,8 +67,8 @@ feats.onNew = f => { const e = $('feat'); $('feat-art').src = `img/feats/${f.id}
 document.addEventListener('pointerlockchange', () => { const on = document.pointerLockElement === $('view'), was = locked; locked = on; if (was && !on && playing) pause(); });
 const edge = new T.Vector2();
 addEventListener('mousemove', e => { if (!playing || input.pad) return; look(e.movementX, e.movementY * (S.invert ? -1 : 1), S.sens); if (!locked) edge.set(e.clientX < 40 ? -1 : e.clientX > innerWidth - 40 ? 1 : 0, e.clientY < 40 ? -1 : e.clientY > innerHeight - 40 ? 1 : 0); });
-function look(dx, dy, sens = 1) { me.yaw -= dx * 0.0022 * sens; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * 0.0022 * sens)); turn.x += dx; turn.y -= dy; }
-function squeeze() { if (target) return use(); if (S.toggle && press && armed) { press = false; return; } press = true; if (spot) rip(); if (sim.phase === 'reveal' && contact && sim.nextEra()) { paint.setEra(); note(null); } armed = true; }
+function look(dx, dy, sens = 1) { if (grab) sens *= C.going(grab) ? 0.4 : 0.75 - 0.5 * Math.sqrt(C.stretch(grab, hand.along)); me.yaw -= dx * 0.0022 * sens; me.pitch = Math.max(-1.5, Math.min(1.5, me.pitch - dy * 0.0022 * sens)); turn.x += dx; turn.y -= dy; }
+function squeeze() { if (target) return use(); if (S.toggle && press && armed && (grab || !spot)) { press = false; return; } press = true; if (spot) rip(); if (sim.phase === 'reveal' && contact && sim.nextEra()) { paint.setEra(); note(null); } armed = true; }
 function letGo() { if (!S.toggle || sim.phase === 'end') press = false; }
 addEventListener('mousedown', e => { if (!playing || e.target.closest?.('#menu')) return; if (!locked) lock(); if (e.button === 2) return toss(); if (!e.button) squeeze(); });
 addEventListener('mouseup', e => { if (!e.button) letGo(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { press = false; if (S.away) sound.mute(true); if (playing && !C.quick) pause(); }); addEventListener('focus', () => sound.mute(false));
@@ -78,20 +78,20 @@ const squeezeOrUse = () => { if (target) use(); };
 input.onPress = i => { sound.start(); if (!playing) { if (i === 0) menu.press(); if (i === 1) menu.back(); if (i === 4) menu.turn(-1); if (i === 5) menu.turn(1); if (i === 9 && menu.kind === 'pause') menu.act.resume(); return; } if (i === 7 || i === 2) squeeze(); if (i === 5 || i === 6) toss(); if (i === 3) tune(); if (i === 9) pause(); };
 input.onLift = i => { if (i === 7 || i === 2) letGo(); }; input.onNav = (x, y) => menu.nav(x, y); input.onLost = pause;
 addEventListener('pagehide', () => { if (playing || menu.kind === 'pause') store.save(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (playing) store.save(); sound.scrape(sim.tool, 0, false); } });
-function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; bots.splice(0).forEach(b => scene.remove(b)); Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
+function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; hands.pouring = 0; Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
 
 // ---- using things
-const mouth = new T.Vector3(); let owed = 0, burped = true;
+const mouth = new T.Vector3(), LIP = new T.Vector3(0.05, 0.08, -0.04); let owed = 0, burped = true;
 room.dog.onFull = () => { if (playing) sound.bark(); };
 const NOISE = { sneeze: 'sneeze', sleep: 'snore', howl: 'howl', lick: 'lick', wake: 'bark', land: 'thud', fly: 'munch' };
 room.dog.onAct = a => { if (playing && NOISE[a] && Math.hypot(me.x - room.trolley.position.x, me.z - room.trolley.position.z) < 5) sound[NOISE[a]](); };
-room.dog.onBurp = big => { burped = true; if (!playing) return; room.dog.mouth.getWorldPosition(mouth); big ? sound.bigBurp() : sound.burp(); if (big) shake = Math.max(shake, 0.9); sound.coins(fx.cash(mouth, owed, new T.Vector3().subVectors(cam.position, mouth).setY(0).normalize(), big)); pulse('money'); };
+room.dog.onBurp = big => { burped = true; if (!playing) return; room.dog.mouth.getWorldPosition(mouth); big ? sound.bigBurp() : sound.burp(room.dog.heft); if (big) shake = Math.max(shake, 0.9); sound.coins(fx.cash(mouth, owed, new T.Vector3().subVectors(cam.position, mouth).setY(0).normalize(), big, Math.round(room.dog.heft * 14))); pulse('money'); };
 function use() {
   if (!target) return; const id = target.userData.id;
-  if (id === 'dog') { input.shake(0.2, 0.5, 90); // the sale counts at once; the readout waits for the burp
-    const dog = room.dog; if (sim.bucket < 0.5) { dog.stroke(); sim.stats.pets++; return sound.whine(); }
-    const share = sim.bucket / sim.capacity, mix = hands.recent, c = mix.length ? [0, 1, 2].map(i => mix.reduce((s, q) => s + q[i], 0) / mix.length) : null, from = cam.localToWorld(new T.Vector3(...hands.cups[sim.levels.bucket].at).add(new T.Vector3(0.05, 0.07, 0))); dog.mouth.getWorldPosition(mouth); fx.feed(from, mouth.clone(), Math.round(6 + share * Math.min(60, 8 + sim.levels.bucket * 7)), mix);
-    hands.tilt = 1; sound.munch(); const { got, big } = sim.pour(); owed += got; burped = false; dog.eat(c, big); return; }
+  if (id === 'dog') { // the sale counts at once; the readout waits for the burp
+    const dog = room.dog; if (sim.bucket < 0.5) { dog.stroke(); sim.stats.pets++; input.shake(0.2, 0.5, 90); return sound.whine(); }
+    const mix = hands.recent, c = mix.length ? [0, 1, 2].map(i => mix.reduce((s, q) => s + q[i], 0) / mix.length) : null, n = Math.min(1600, 8 * sim.bucket ** 0.45), heft = (n / 1600) ** 0.6, secs = 0.45 + 1.25 * heft; // the more there is, the more you see and the longer it pours
+    fx.feed(n, secs, heft, mix); hands.pour(sim.bucket, secs); sound.munch(secs, heft); input.shake(0.2 + heft * 0.3, 0.5, 90 + heft * 900); const { got, big } = sim.pour(); owed += got; burped = false; dog.eat(c, big, secs, heft); return; }
   if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; const big = id === 'tool' || id === 'bucket'; sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
 }
 function toss() { if (sim.throwCan()) { sound.toss(); const d = new T.Vector3(); cam.getWorldDirection(d); fx.can(cam.position, d); } else if (sim.levels.strip) sound.clunk(); }
@@ -99,18 +99,20 @@ const label = id => id === 'tool' ? [sim.gear.name, `${C.power(C.needles(sim.too
 const pulse = id => { const e = $(id); e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); };
 function rip() { const s = spot; spot = null; press = true; armed = true; if (s.kind === 'corner') take(s); else sim.rip(s); }
 
-// ---- pulling on a loose corner. Hold on. Yanking the mouse or walking backwards helps.
-const grip = new T.Vector3(), foot = new T.Vector3(); let grab = null, yank = 0, tension = 0, zoom = 0, crumb = 0;
-function take(s) { grab = s; s.held = true; yank = 0; crumb = 0; sim.look(s); sound.grip(); input.shake(0.2, 0.4, 60); }
+// ---- pulling on a loose corner. Hold on to it and drag it across the wall by looking where you want it to go. The more it strains, the heavier the view gets.
+const grip = new T.Vector3(), foot = new T.Vector3(); let grab = null, tension = 0, zoom = 0, crumb = 0, patter = 0;
+const hand = { along: 0, across: 0, yaw: 0, pitch: 0 }; // how far the loose end has been dragged, in cells
+function take(s) { grab = s; s.held = true; Object.assign(hand, { along: s.at + 8, across: 0, yaw: me.yaw, pitch: me.pitch }); crumb = 0; sim.look(s); sound.grip(); input.shake(0.2, 0.4, 60); }
 function letSlip() { if (grab) grab.held = false; grab = null; tension = 0; prev = null; sound.pull(0, 0); }
 function tug(dt) {
-  const s = grab; paint.world(s.x, s.y, foot); if (!press || !playing || !sim.canScrape || !sim.spots.includes(s) || cam.position.distanceTo(foot) > 4.3) return letSlip();
-  const away = foot.set(me.x - foot.x, 0, me.z - foot.z).normalize(), back = Math.max(0, me.vx * away.x + me.vz * away.z) / 2.6, pull = Math.min(1, Math.hypot(turn.x, turn.y) / dt / 1300 + back); yank += (pull - yank) * Math.min(1, dt * (pull > yank ? 14 : 3)); sim.pull(s, dt, yank);
+  const s = grab; paint.world(s.x, s.y, foot); const far = cam.position.distanceTo(foot); if (!playing || !sim.canScrape || !sim.spots.includes(s) || far > 4.3 || (!press && !C.going(s))) return letSlip();
+  const k = Math.max(0.9, Math.min(2.4, far)) / CELL, right = (hand.yaw - me.yaw) * k, down = (hand.pitch - me.pitch) * k; hand.yaw = me.yaw; hand.pitch = me.pitch; hand.along += right * s.ux + down * s.uy; hand.across += down * s.ux - right * s.uy;
+  if (!C.going(s) && (hand.along < s.at - 60 || Math.abs(hand.across) > 170)) return letSlip(); sim.pull(s, dt, hand.along); // it slips out of your fingers if you drag it the wrong way
   const speed = Math.min(1, s.v / 520); tension = speed ? 1 : s.strain * (0.4 + 0.6 * s.gave / 4); sound.pull(speed ? 0 : tension, speed); shake = Math.max(shake, speed ? 0.55 : tension ** 2 * 0.5); if ((buzz -= dt) < 0) { buzz = 0.07; input.shake(speed ? 0.9 : tension * 0.6, 0.2 + tension * 0.6, 90); }
-  crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7); }
+  crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7, speed ? 0.7 : 0); }
 }
-let gained = 0, gainLeft = 0; function gain(v, big) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${C.money(gained)}`; e.className = big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
-const hooks = { pocket: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
+let gained = 0, gainLeft = 0; function gain(v, big, huge) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = huge ? 3.4 : big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${huge ? '$' + Math.round(gained).toLocaleString('en-US') : C.money(gained)}`; e.className = huge ? 'big huge' : big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+const hooks = { pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
 
 // ---- walking. Paint is solid until you have dug it out.
 const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * RADIUS, Math.sin(i * Math.PI / 4) * RADIUS]);
@@ -136,7 +138,7 @@ function walk(dt) {
 const ray = new T.Raycaster(), dir = new T.Vector3();
 function aim() {
   cam.getWorldDirection(dir); ray.set(cam.position, dir); ray.far = 2.7; const seen = ray.intersectObjects([...room.cards.filter(c => c.visible), room.dog.hit], false)[0], far = paint.hit(cam.position, dir, Math.max(2.6, sim.gear.reach)), wall = far && far.dist <= sim.gear.reach ? far : null; spot = null;
-  target = seen && (!wall || seen.distance < wall.dist) ? seen.object : null; if (!target && sim.canScrape) { spot = props.spotAt(far) ?? null; if (spot && press && armed && playing) rip(); } if (press && !target) return wall; return target ? null : wall;
+  target = seen && (!wall || seen.distance < wall.dist) ? seen.object : null; if (!target && sim.canScrape) { spot = props.spotAt(far) ?? null; if (spot && press && armed && playing && (spot.kind !== 'corner' || turn.x * spot.ux - turn.y * spot.uy > 2)) rip(); } return target ? null : wall; // a corner catches on a passing tool only if it is going the right way
 }
 
 let held = [0, 0]; // where the tool is. It follows the crosshair only as fast as you can scrape
@@ -172,16 +174,16 @@ function phone(dt) {
 function note(n) { $('note').hidden = !n; noteLeft = 10; if (n) { $('note-title').textContent = n[0]; $('note-body').textContent = n[1]; } }
 function react(e) {
   if (e.type === 'chunk') { fx.flakes(e.x, e.y, 16, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.3); sound.chunk(); if (shake < 0.2) input.shake(0.25, 0.5, 185); shake = Math.max(shake, 0.25); }
-  if (e.type === 'gave') { sound.give(e.n); shake = Math.max(shake, 0.35 + e.n * 0.13); for (const [x, y] of strips.edges(e.s, e.s.at)) fx.flakes(x, y, 4 + e.n * 3, 9, paint.colourAt(sim.depthAt(x, y), x, y), 1.5, 1.2 + e.n * 0.2); }
-  if (e.type === 'torn') { const s = e.s; if (grab === s) { grab = null; tension = 0; prev = null; sound.pull(0, 0); } sound.torn(); zoom = -0.1; shake = Math.max(shake, 1.7); input.shake(1, 1, 320); pulse('money'); for (let a = 10; a < s.len; a += 24) for (const [x, y] of strips.edges(s, a)) fx.flakes(x, y, 3, 8, paint.colourAt(sim.depthAt(x, y), x, y), 1.7, 1.5); }
-  if (e.type === 'found') { const big = e.big || e.v >= Math.max(20, sim.money - e.v); loot.loose(e); if (e.big) sound.jackpot(); else sound.found(C.BILLS.indexOf(e.v) >> 1); if (big) { shake = Math.max(shake, 0.8); mouth.setFromMatrixPosition(cam.matrixWorld).add(dir.clone().multiplyScalar(0.7)); fx.cash(mouth, e.v, dir.clone().negate().setY(0.3), true); } gain(e.v, big); fx.flakes(e.x, e.y, 10, 14, paint.colourAt(e.d, e.x, e.y), 1.3); pulse('money'); shake = Math.max(shake, 0.25); }
+  if (e.type === 'gave') { sound.give(e.n); shake = Math.max(shake, 0.35 + e.n * 0.13); for (const [x, y] of strips.edges(e.s, e.s.at)) fx.flakes(x, y, 4 + e.n * 3, 9, paint.colourAt(sim.depthAt(x, y), x, y), 1.5, 1.2 + e.n * 0.2, 0.5); }
+  if (e.type === 'torn') { const s = e.s; if (grab === s) { grab = null; tension = 0; prev = null; sound.pull(0, 0); } sound.torn(); zoom = -0.1; shake = Math.max(shake, 1.7); input.shake(1, 1, 320); pulse('bucket'); for (let a = 10; a < s.len; a += 24) for (const [x, y] of strips.edges(s, a)) { const c = paint.colourAt(sim.depthAt(x, y), x, y); fx.flakes(x, y, 6, 12, c, 1.7, 1.5, 0.75); hands.speck(c, 1); } }
+  if (e.type === 'found') { const big = e.big || e.v >= Math.max(20, sim.money - e.v); loot.loose(e); if (e.big) sound.jackpot(); else sound.found(C.BILLS.indexOf(e.v) >> 1); if (big) { shake = Math.max(shake, 0.8); mouth.setFromMatrixPosition(cam.matrixWorld).add(dir.clone().multiplyScalar(0.7)); fx.cash(mouth, e.v, dir.clone().negate().setY(0.3), true); } if (e.huge) { const from = mouth.clone(), to = dir.clone().negate().setY(0.5); for (const w of [350, 700, 1050, 1400]) setTimeout(() => fx.cash(from, e.v, to, true), w); sound.fanfare(); shake = Math.max(shake, 1.7); input.shake(1, 1, 500); note(['A very large bill', 'Legal tender. Does not fold.']); noteLeft = 7; store.soon(); } gain(e.v, big, e.huge); fx.flakes(e.x, e.y, 10, 14, paint.colourAt(e.d, e.x, e.y), 1.3); pulse('money'); shake = Math.max(shake, 0.25); }
+  if (e.type === 'peek') { sound.found(e.n * 2 - 1); shake = Math.max(shake, 0.12 + e.n * 0.08); input.shake(0.2 + e.n * 0.1, 0.4, 140); }
   if (e.type === 'curio') { const q = C.CURIOS.find(c => c.id === e.k); loot.loose(e); sound.curio(); fx.flakes(e.x, e.y, 18, 18, paint.colourAt(e.d, e.x, e.y), 1.4); note([q.name, q.line]); noteLeft = 6; store.soon(); }
-  if (e.type === 'pop') { const c = paint.colourAt(e.d, e.x, e.y); fx.flakes(e.x, e.y, 60, e.r * 0.8, c, 1.7, 1.8); sound.pop(); shake = Math.max(shake, 0.7); }
+  if (e.type === 'pop') { const c = paint.colourAt(e.d, e.x, e.y); fx.flakes(e.x, e.y, 90, e.r * 0.8, c, 1.7, 1.8, 0.75); hands.speck(c, 8); pulse('bucket'); sound.pop(); shake = Math.max(shake, 0.7); }
   if (e.type === 'peck') { fx.flakes(e.x, e.y, 5, e.r * 0.6, paint.colourAt(e.d, e.x, e.y), 1.2); sound.tock(); }
   if (e.type === 'charge') sound.hoof();
   if (e.type === 'bonk') { fx.flakes(e.x, e.y, 46, e.r * 0.8, paint.colourAt(e.d, e.x, e.y), 2.1, 1.5); sound.bonk(); shake = Math.max(shake, 1); }
   props.react(e);
-  if (e.type === 'peel') { fx.sheet(e); sound.peel(); shake = Math.max(shake, 0.8); }
   if (e.type === 'splash') { fx.flakes(e.x, e.y, 14, e.r * 0.5, [240, 110, 160], 1.4, 1.5); sound.splash(); }
   if (e.type === 'release') { armed = false; sound.release(); shake = 1.6; }
   if (e.type === 'reveal' || e.type === 'end') { armed = false; sound.reveal(sim.era); note(C.NOTES[sim.era]); noteLeft = 14; store.soon(); }
@@ -193,7 +195,7 @@ const said = {}, set = (id, t) => { if (said[id] !== t) $(id).textContent = said
 function hud() {
   const open = sim.phase === 'reveal' || sim.phase === 'end', era = open ? C.ERAS[sim.era + 1] ?? C.FINAL : C.ERAS[sim.era];
   set('coats', sim.coats < 100 && !open ? sim.coats.toFixed(sim.coats < 0.1 ? 4 : sim.coats < 1 ? 3 : sim.coats < 10 ? 2 : 1) : whole(sim.coats)); set('deep', open ? `${deep(sim.coats)} into the wall` : `${deep(sim.coats)} in${paint.paintName() === era.name ? '' : `, ${paint.paintName()}`}`); set('year', era.year); set('era', era.name); set('money', C.money(Math.max(0, sim.money - owed))); fill('bar', open ? 100 : Math.min(100, (sim.coats - sim.start) / (sim.floor - sim.start) / 0.95 * 100));
-  set('fill-text', `${sim.bucket < 9.95 ? sim.bucket.toFixed(1) : C.short(sim.bucket)} of ${C.short(sim.capacity)} flakes`); fill('fill', Math.min(100, sim.bucket / sim.capacity * 100)); $('bucket').classList.toggle('full', sim.full);
+  const held = sim.bucket + hands.rest; set('fill-text', `${held < 9.95 ? held.toFixed(1) : C.short(held)} of ${C.short(sim.capacity)} flakes`); fill('fill', Math.min(100, held / sim.capacity * 100)); $('bucket').classList.toggle('full', sim.full);
   hide('bucket', sim.phase === 'end'); hide('can', !sim.levels.strip || sim.phase === 'end'); if (sim.levels.strip) set('can', sim.cooldown > 0 ? `Stripper in ${Math.ceil(sim.cooldown)}s` : 'Stripper ready');
   const f = sim.force; if (f !== mighty.was) { if (mighty.was && f > mighty.was * 1.004) { mighty.from = mighty.shown; mighty.t = 0; $('times').textContent = `×${(f / mighty.was).toFixed(f / mighty.was < 1.095 ? 2 : f / mighty.was < 9.95 ? 1 : 0)}`; $('times').hidden = false; pulse('force'); } else mighty.t = 1; mighty.was = f; } if (mighty.t < 1) mighty.t = Math.min(1, mighty.t + 0.022); if (mighty.t >= 1 && ++mighty.rest > 90) hide('times', true); if (mighty.t < 1) mighty.rest = 0; mighty.shown = mighty.t < 1 ? mighty.from * (f / mighty.from) ** (1 - (1 - mighty.t) ** 3) : f; set('needles', C.power(mighty.shown)); hide('force', sim.phase === 'end');
   if (S.fps) set('fps', `${rate.toFixed(0)}`); const over = target || spot ? 'hand' : contact ? 'near' : ''; if (said.cross !== over) $('cross').className = said.cross = over;
@@ -217,11 +219,9 @@ function step(dt) {
   zoom += (tension * 0.11 - zoom) * Math.min(1, dt * (grab ? 6 : 8)); const fov = S.fov * (1 - zoom * Math.min(1, S.shake)); if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = hands.cam.fov = fov; cam.updateProjectionMatrix(); hands.cam.updateProjectionMatrix(); }
   if (playing) { sim.tick(dt); if ((checkAt -= dt) < 0) { checkAt = 1; feats.check(sim); } stare = target === room.dog.hit ? stare + dt : 0; if (stare > 60) feats.unlock('STARE'); if (working && (buzz -= dt) < 0) { buzz = 0.09; input.shake(sim.gear.powered ? 0.3 : 0.03, sim.gear.powered ? 0.45 : 0.16, 110); } } while (sim.events.length) react(sim.events.shift());
   if (sim.phase === 'release') for (let i = 0; i < 7; i++) { const x = Math.random() * W, y = Math.random() * H, d = sim.depthAt(x, y); if (d < sim.floor) fx.flakes(x, y, 5, 16, paint.colourAt(d, x, y), 2); }
-  while (bots.length < sim.levels.crew) { const b = C.makeBot(bots.length); bots.push(b); scene.add(b); b.position.set(0, 1, 0.1); }
-  const v = new T.Vector3(); sim.crew.forEach((a, i) => { const b = bots[i]; if (!b) return; b.visible = sim.phase !== 'end'; paint.world(a.x, a.y, v); b.position.x = v.x; b.position.y = v.y; b.position.z += (v.z + 0.02 - b.position.z) * Math.min(1, dt * 9); let r = Math.atan2(-a.uy, a.ux) - b.rotation.z; r = Math.atan2(Math.sin(r), Math.cos(r)); b.rotation.z += r * Math.min(1, dt * 8); if (sim.canScrape && Math.random() < 0.2) fx.flakes(a.x + a.ux * 18, a.y + a.uy * 18, 1, 8, paint.colourAt(sim.depthAt(a.x, a.y), a.x, a.y)); });
   if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working);
   if (playing) { const p = room.trolley.position, on = sim.levels.radio ? station ?? sim.levels.radio : 0, beat = sound.radio(on, Math.max(0, 1 - Math.hypot(me.x - p.x, me.z - p.z) / 9)) || 0; room.radio.visible = sim.levels.radio > 0; room.cones.forEach(c => c.scale.set(1 + beat * 0.16, 1, 1 + beat * 0.16)); room.bars.forEach((l, i) => (l.visible = on > 0 && i < beat * 7 + Math.random() * 3)); }
-  if (burped && owed) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; room.update(dt, sim, target, cam.position); paint.update(dt); fx.update(dt, hooks); props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
+  if (burped && owed) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; room.update(dt, sim, target, cam.position); paint.update(dt); cam.localToWorld(hooks.cup.copy(hands.cups[sim.levels.bucket].g.position).add(LIP)); if (fx.flood.visible) room.dog.mouth.getWorldPosition(hooks.mouth); fx.update(dt, hooks); if (fx.landed && (patter -= dt) < 0) { patter = 0.045; sound.patter(Math.min(1, fx.landed / 8)); fx.landed = 0; } props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
   const inside = Math.max(0, Math.min(1, -me.z / 2.5)); head.intensity = 0.25 + inside * 4.6; head.position.copy(cam.position); head.position.y += 0.08; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 2.9 - inside * 1.7; sound.space(playing ? inside * (0.3 + 0.7 * Math.min(1, -me.z / 14)) : 0);
   hands.update(dt, sim, contact, !!working, now, bob, turn); turn.set(0, 0);
   if (playing) { hud(); if (!$('note').hidden && (noteLeft -= dt) < 0) $('note').hidden = true; if (featLeft > 0 && (featLeft -= dt) <= 0) $('feat').hidden = true; if (gainLeft > 0 && (gainLeft -= dt) <= 0) $('gain').hidden = true; } if ((saveAt -= dt) < 0) { saveAt = 10; if (playing) store.soon(); } if (store.packing) store.pack();
