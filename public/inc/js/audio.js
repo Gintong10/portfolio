@@ -102,6 +102,13 @@ C.Sound = class Sound {
   curio() { this.play('crinkle', 0.3); [0, 7, 12, 16, 19].forEach((n, i) => this.key(n, 0.24, i * 0.085)); this.bell(12, 0.14, 0.42); this.bell(19, 0.09, 0.55); }
   jackpot() { this.play('note', 0.5); this.play('pour', 0.6, { when: 0.12 }); for (let i = 0; i < 9; i++) this.key(NICE(i), 0.27, 0.08 + i * 0.075); for (const n of [0, 4, 7]) this.tuned('pad4', n, 0.12, 0.5); this.bell(12, 0.16, 0.76); this.bell(16, 0.12, 0.86); this.coins(14); this.bark(0.95); }
   coins(n) { const many = Math.min(20, n); for (let i = 0; i < many; i++) this.tuned('coin', NICE(i % 9) - 9, 0.17 * (1 - 0.5 * i / many), 0.28 + i * 0.052 + Math.random() * 0.012); if (n > 15) this.play('pour', 0.3, { when: 0.34, low: 3400 }); }
+  // The dog pays. rank: 0 for small change, 1 for a hundred million. cough: it leaves him, over the burp. pocket: one piece reaches you, the i-th. The last one rings the till.
+  cough(notes, rank) { for (let i = 0; i < Math.min(8, notes); i++) this.play('note', 0.34, { when: 0.06 + i * 0.055, rate: 0.9 + i * 0.04, vary: 0.08, pan: (Math.random() - 0.5) * 0.6 }); if (notes) this.play('pour', 0.4 + rank * 0.5, { when: 0.1, secs: 0.6 + rank * 1.4, rate: 1.12 - rank * 0.2, vary: 0.04 }); }
+  pocket(paper, i, last, rank) {
+    if (!this.ctx) return; const t = this.ctx.currentTime, soon = t - (this.last.pocket ?? -9) < 0.03; if (soon && !last) return; this.last.pocket = t;
+    if (paper) this.play('note', 0.36, { rate: 0.92 + Math.min(0.5, i * 0.02), vary: 0.05, pan: (Math.random() - 0.5) * 0.4 }); if (!paper || i % 2) this.tuned('coin', NICE(Math.min(i, 14) % 10) - 7, paper ? 0.24 : 0.46);
+    if (last) { const k = this.often('till', 1.5); this.play('till', (0.62 + rank * 0.35) * k, { when: 0.05, vary: 0.02 }); [0, 7, 12, 16, 19].slice(0, 2 + Math.round(rank * 5)).forEach((n, j) => this.key(n, 0.24 * k, 0.07 + j * 0.06)); if (rank > 0.3) this.bell(12, 0.14 * k, 0.3); if (rank > 0.6) { this.bell(19, 0.11 * k, 0.4); this.play('deep', 0.5 * k, { when: 0.05 }); } }
+  }
   buy(big) { this.play('till', big ? 0.5 : 0.34, { vary: 0.03 }); (big ? [0, 4, 7, 12] : [7, 12]).forEach((n, i) => this.key(n, 0.24, 0.05 + i * 0.07)); if (big) { this.play('thump', 0.45, { rate: 0.9 }); this.bell(12, 0.13, 0.3); for (const n of [0, 7]) this.tuned('pad4', n, 0.09, 0.05); } }
   fanfare() { this.play('fanfare', 0.75, { vary: 0, when: 0.35 }); }
   feat() { [0, 4, 7, 12].forEach((n, i) => this.key(n, 0.22, i * 0.09)); this.bell(19, 0.12, 0.36); this.bark(0.5); }

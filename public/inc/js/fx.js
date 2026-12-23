@@ -67,9 +67,10 @@ C.Fx = class Fx {
     this.flood.instanceMatrix.needsUpdate = true; this.flood.visible = any; }
 
   // Coins and bills that fly from the dog to the player.
-  cash(from, amount, dir, big, more = 0) {
+  cash(from, amount, dir, big, more = 0, dog = false) { // dog: he coughed it up, so every piece is heard as it lands in your pocket
+    if (dog) this.kept = 0;
     const v = C.billFor(amount); this.bills ??= {}; const bill = this.bills[v] ??= { g: this.billShape ??= new T.PlaneGeometry(0.12, 0.051), m: C.std('#ffffff', 0.8, { side: T.DoubleSide, map: C.billArt(v) }) }; this.coin ??= { g: new T.CylinderGeometry(0.017, 0.017, 0.004, 20), m: C.std('#f0c445', 0.3, { metalness: 0.4 }) };
-    const coins = amount < 20 ? Math.max(1, Math.min(9, Math.round(amount))) : 4, bills = (amount < 20 ? 0 : Math.min(16, Math.round(1 + Math.log10(amount) * 2.2))) + (big ? 12 : 0) + (amount < 20 ? 0 : more); for (let i = 0; i < coins + bills; i++) { const q = i < coins ? this.coin : bill, m = new T.Mesh(q.g, q.m); m.position.copy(from); this.scene.add(m); this.money.push({ m, t: -i * 0.018, v: dir.clone().multiplyScalar(rand(0.9, 1.9)).add(new T.Vector3(rand(-0.55, 0.55), rand(0.9, 1.9), rand(-0.55, 0.55)).multiplyScalar(big ? 1.7 : 1)), w: new T.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) }); } return coins + bills;
+    const coins = amount < 20 ? Math.max(1, Math.min(9, Math.round(amount))) : 4, bills = (amount < 20 ? 0 : Math.min(16, Math.round(1 + Math.log10(amount) * 2.2))) + (big ? 12 : 0) + (amount < 20 ? 0 : more); for (let i = 0; i < coins + bills; i++) { const q = i < coins ? this.coin : bill, m = new T.Mesh(q.g, q.m); m.position.copy(from); this.scene.add(m); this.money.push({ m, dog, paper: i >= coins, t: -i * 0.018, v: dir.clone().multiplyScalar(rand(0.9, 1.9)).add(new T.Vector3(rand(-0.55, 0.55), rand(0.9, 1.9), rand(-0.55, 0.55)).multiplyScalar(big ? 1.7 : 1)), w: new T.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) }); } return coins + bills;
   }
 
   can(from, dir) { const m = C.makeCan(); m.position.copy(from).addScaledVector(dir, 0.35); m.position.y -= 0.12; this.scene.add(m); this.cans.push({ m, v: dir.clone().multiplyScalar(8.5).add(new T.Vector3(0, 1.3, 0)), t: 0 }); }
@@ -83,7 +84,7 @@ C.Fx = class Fx {
       if (b.p.y < 0.016) { b.p.y = rand(0.006, 0.03); b.r.set(-Math.PI / 2 + rand(-0.3, 0.3), rand(-0.3, 0.3), b.r.z); this.live.delete(k); }
       o.position.copy(b.p); o.rotation.copy(b.r); o.scale.setScalar(b.s); o.updateMatrix(); this.mesh.setMatrixAt(k, o.matrix); }
     if (moved) this.mesh.instanceMatrix.needsUpdate = true;
-    for (const c of this.money) { c.t += dt; if (c.t < 0) continue; const p = c.m.position; c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt; c.m.rotation.z += c.w.z * dt; if (c.t < 0.3) { c.v.y -= 5 * dt; p.addScaledVector(c.v, dt); } else { p.lerp(hooks.pocket, 1 - Math.exp(-dt * (4 + (c.t - 0.3) * 50))); if (c.t > 0.85 || p.distanceTo(hooks.pocket) < 0.12) { c.dead = true; this.scene.remove(c.m); } } }
+    for (const c of this.money) { c.t += dt; if (c.t < 0) continue; const p = c.m.position; c.m.rotation.x += c.w.x * dt; c.m.rotation.y += c.w.y * dt; c.m.rotation.z += c.w.z * dt; if (c.t < 0.3) { c.v.y -= 5 * dt; p.addScaledVector(c.v, dt); } else { p.lerp(hooks.pocket, 1 - Math.exp(-dt * (4 + (c.t - 0.3) * 50))); if (c.t > 0.85 || p.distanceTo(hooks.pocket) < 0.12) { c.dead = true; this.scene.remove(c.m); if (c.dog) hooks.pocketed?.(c.paper, this.kept++, !this.money.some(k => k.dog && !k.dead)); } } }
     this.money = this.money.filter(c => !c.dead);
     for (const c of this.cans) { c.t += dt; c.v.y -= 9.8 * dt; const p = c.m.position; p.addScaledVector(c.v, dt); c.m.rotation.x += 9 * dt; c.m.rotation.z += 5 * dt;
       const wall = p.z < 0.05 && Math.abs(p.x) < WIDE / 2 && p.y < TALL && p.y > 0, out = p.y < 0.04 || p.x < -ROOM.x || p.x > ROOM.x || p.z > ROOM.z || p.y > ROOM.y || c.t > 4;

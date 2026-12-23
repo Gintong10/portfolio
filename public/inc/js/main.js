@@ -81,11 +81,11 @@ addEventListener('pagehide', () => { if (playing || menu.kind === 'pause') store
 function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; hands.pouring = 0; bots.splice(0).forEach(b => scene.remove(b)); Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05 }); room.trolley.position.copy(room.home); note(null); }
 
 // ---- using things
-const mouth = new T.Vector3(), LIP = new T.Vector3(0.05, 0.08, -0.04); let owed = 0, burped = true;
+const mouth = new T.Vector3(), LIP = new T.Vector3(0.05, 0.08, -0.04); let owed = 0, burped = true, worth = 0;
 room.dog.onFull = () => { if (playing) sound.bark(); };
 const NOISE = { sneeze: 'sneeze', sleep: 'snore', howl: 'howl', lick: 'lick', wake: 'bark', land: 'thud', fly: 'munch' };
 room.dog.onAct = a => { if (playing && NOISE[a] && Math.hypot(me.x - room.trolley.position.x, me.z - room.trolley.position.z) < 5) sound[NOISE[a]](); };
-room.dog.onBurp = big => { burped = true; if (!playing) return; room.dog.mouth.getWorldPosition(mouth); big ? sound.bigBurp() : sound.burp(room.dog.heft); if (big) shake = Math.max(shake, 0.9); sound.coins(fx.cash(mouth, owed, new T.Vector3().subVectors(cam.position, mouth).setY(0).normalize(), big, Math.round(room.dog.heft * 14))); pulse('money'); };
+room.dog.onBurp = big => { burped = true; if (!playing) return; room.dog.mouth.getWorldPosition(mouth); big ? sound.bigBurp() : sound.burp(room.dog.heft); if (big) shake = Math.max(shake, 0.9); worth = Math.min(1, Math.log10(1 + owed) / 8); const n = fx.cash(mouth, owed, new T.Vector3().subVectors(cam.position, mouth).setY(0).normalize(), big, Math.round(room.dog.heft * 14), true); sound.cough(owed < 20 ? 0 : n - 4, worth); pulse('money'); };
 function use() {
   if (!target) return; const id = target.userData.id;
   if (id === 'dog') { // the sale counts at once; the readout waits for the burp
@@ -112,7 +112,7 @@ function tug(dt) {
   crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7, speed ? 0.7 : 0); }
 }
 let gained = 0, gainLeft = 0; function gain(v, big, huge) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = huge ? 3.4 : big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${huge ? '$' + Math.round(gained).toLocaleString('en-US') : C.money(gained)}`; e.className = huge ? 'big huge' : big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
-room.outside.sound = k => sound[k](); const hooks = { land: k => { if (now - (hooks.landed ?? -1) > 0.05) { hooks.landed = now; sound.land(k); } }, pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
+room.outside.sound = k => sound[k](); const hooks = { pocketed: (paper, i, last) => sound.pocket(paper, i, last, worth), land: k => { if (now - (hooks.landed ?? -1) > 0.05) { hooks.landed = now; sound.land(k); } }, pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
 
 // ---- walking. Paint is solid until you have dug it out.
 const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * RADIUS, Math.sin(i * Math.PI / 4) * RADIUS]);
