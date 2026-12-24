@@ -7,44 +7,44 @@ C.WIDE = 3.6; C.TALL = 2.25;   // metres, in the first rooms. It gets wider: see
 C.CELL = C.WIDE / C.W;
 
 // Each era runs from the previous `end` to its own `end`, in coats. art: its picture in covers.js.
-// hard: higher makes the era last longer (set with tools/balance.js).
+// hard: how hard a metre of paint is where the room starts. From there it gets harder little by little, up to where the next room starts: see hard in sim.js. Set with tools/balance.js.
 // paints: [colour, name, pattern] with pattern 0 plain, 1 stripes, 2 dots, 3 diamonds.
 C.ERAS = [
-  { art: 'rental', year: '2026', name: 'The rental', end: 12, hard: 0.75,
+  { art: 'rental', year: '2026', name: 'The rental', end: 12, hard: 36,
     paints: [['#e4dfd2','Also White'],['#cfc5b1','Deposit Beige'],['#f3f1ec','Viewing Day White'],['#c4674c','Accent Wall'],['#e9e3d4','Regret White'],['#aeb8b8','Open-Plan Grey'],['#ebe0c4','Magnolia'],['#4f7c84','Other Accent Wall'],['#d9cdb0',"Smoker's Cream"],['#f0ece2','Cover-It White'],['#c9b9a6','Primer, Allegedly']] },
-  { art: 'stay', year: '2019', name: 'The short stay', end: 30, hard: 49.2,
+  { art: 'stay', year: '2019', name: 'The short stay', end: 30, hard: 240,
     paints: [['#dfe3e0','Superhost White'],['#9fb3a4','Sage, Obviously'],['#f2e4d8','Oat Milk'],['#2f3437','Chalkboard Wall'],['#d8b9a5','Terracotta But Make It Pale'],['#e8e8e4','Cleaning Fee'],['#b7c7d6','Coastal, Inland'],['#f6efe2','Checkout 10am'],['#c9a38a','Copper Accent'],['#6f7f78','Fern Shadow'],['#ebe7dd','Four Stars']] },
-  { art: 'bedroom', year: '1994', name: "Maya's room", end: 75, hard: 42.9,
+  { art: 'bedroom', year: '1994', name: "Maya's room", end: 75, hard: 3000,
     paints: [['#2a9d9b','Dial-Up Teal'],['#f2b08c','Sponged Peach',2],['#7a4fa3','Grape Soda'],['#e8648f','Mall Pink'],['#9fd6c2','Seafoam',1],['#d9e04e','Neon Regret'],['#3f6fb5','Shoulder Pad Blue'],['#f5cfc4','Miami Stripe',1],['#b5839b','Mauve'],['#23303f','Synth Black'],['#eadbc3','Almond']] },
-  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 1220,
+  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 26000,
     paints: [['#ff5fa2','Leotard'],['#2ec4d6','Hydration'],['#ffd23f','Headband',1],['#7b4bd1','Lactic Acid'],['#f4f0ff','Towel'],['#ff8a3d','Feel The Burn',3],['#1f2a5c','VHS Blue'],['#5de0a0','Mint Sweat',2],['#e8336d','Knee Injury'],['#c9b8ff','Cool Down'],['#2b2b33','Mirror Tint']] },
-  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 1400,
+  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 125000,
     paints: [['#d99a2b','Harvest Gold'],['#77853a','Avocado'],['#c9541e','Burnt Orange',3],['#6b4226','Shag Brown'],['#f0dfb4','Fondue'],['#e0b52f','Mustard',1],['#49b0a8','Diner Turquoise'],['#f0a39c','Milkshake Pink',2],['#a63a22','Station Wagon Red'],['#bfe0cd','Mint Fridge'],['#f3e6cc','New Baby Cream']] },
-  { art: 'victorian', year: '1891', name: 'The house is built', end: 1000, hard: 5250,
+  { art: 'victorian', year: '1891', name: 'The house is built', end: 1000, hard: 850000,
     paints: [['#1b1a1d','Mourning Black'],['#6e1f22','Oxblood'],['#e5ddc8','Lead White'],['#1f3f66','Prussian Blue'],['#6a4a35','Mummy Brown'],['#4f9a83','Verdigris'],['#d3b15a','Whale Oil'],['#b0413a','Madder'],['#33519a','Smalt'],['#2c2622','Bone Black'],['#efe4c6','Buttermilk']] },
-  { art: 'master', year: '1503', name: 'The old master', end: 2300, hard: 8800,
+  { art: 'master', year: '1503', name: 'The old master', end: 2300, hard: 3.3e6,
     paints: [['#6b5a3a','Umber'],['#3f5a45','Tuscan Fog'],['#c2a469','Old Varnish'],['#8a3f2a','Sienna, Burnt'],['#2c3a4a','Lapis, Budget'],['#d8c49a','Vellum'],['#50402a','Umber Again'],['#9a7f4f','Patron Gold'],['#38291c','Even More Umber'],['#b56a4a','Blushing Monk'],['#746a4c','Smudge']] },
-  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 5000, hard: 43000,
+  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 5000, hard: 1.55e7,
     paints: [['#2340a0','Monastery Blue'],['#d3a62c','Gold Leaf',2],['#b52a24','Rubric Red'],['#efe2c0','Calfskin'],['#2f6b3a','Dragon'],['#1e1a18','Oak Gall Ink'],['#8b5fa3','Bishop'],['#e8d39a','Margin'],['#6a3b22','Turnip Stew'],['#4a87b8','Peasant Sky'],['#c9b48c','Plague Beige']] },
-  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 128000,
+  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 5.4e7,
     paints: [['#a83226','Pompeii Red'],['#e9dfc9','Marble Dust'],['#1f1c1b','Basalt'],['#d99a3a','Garum'],['#4f7a86','Bath House'],['#c76b4a','Roof Tile'],['#f3ebd8','Toga'],['#6d2a3f','Tyrian, Expensive'],['#87906a','Olive'],['#b4b0a6','Ash'],['#3a3432','More Ash']] },
-  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 280000,
+  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 1.6e8,
     paints: [['#d9a441','Pharaoh'],['#1f7f8c','Faience'],['#b9502f','Desert Noon'],['#f0dcaa','Papyrus'],['#22418f','Nile At Night'],['#2d2620','Kohl'],['#6fa86a','Reed'],['#e6c069','Sandwich, Sand'],['#8f3a28','Curse'],['#cfd8c4','Bandage'],['#3a5a4a','Crocodile']] },
-  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 756000,
+  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 4.7e8,
     paints: [['#c79a62','Ug'],['#4a3428','Ug, But Darker'],['#efe6cf','Mammoth Tooth'],['#d9552b','Fire, New'],['#2f2724','Fire, Finished'],['#a9c8d6','Glacier, Nearby'],['#8d877a','Rock'],['#b3a68c','Nicer Rock'],['#7a2f3a','Berry, Probably Fine'],['#6d5a3c','Bear, From Behind'],['#1f1a1c','Dark, Scary']] },
-  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 1.76e6,
+  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 1.06e9,
     paints: [['#1d5c63','Deep Water'],['#e0a458','Lion'],['#f2e6cf','Shell'],['#b5442e','Ember'],['#24324f','Night'],['#7fa99b','Lichen'],['#d9785a','Clay Pot'],['#f0c75e','Pollen'],['#5b2a3c','Old Wine'],['#a9c5cf','Ice Age'],['#2b1c17','Cave']] },
-  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 3.87e6,
+  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 2.9e9,
     paints: [['#5f8f3a','Fern'],['#c96f3a','Lava, Lukewarm'],['#3b5d50','Swamp'],['#e8c98a','Amber'],['#7b4a63','Bruised Plum'],['#a4b84a','Slime'],['#53403a','Mud'],['#f0a07a','Meteor Glow'],['#2f4858','Before Whales'],['#d6d2b0','Eggshell, Literally'],['#8c2f2f','Asteroid Tuesday']] },
-  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 8.4e6,
+  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 6.2e9,
     paints: [['#2b7f93','The Sea'],['#e2c48c','Beach, Unused'],['#4f9a83','Gill'],['#f08a5a','Salmon, Early'],['#1d4a63','The Deep End'],['#b7d6c4','Low Tide'],['#8a6a48','First Mud'],['#f3e6c8','Salt'],['#6f8f3a','Kelp'],['#d96a7a','Legs, New'],['#3a4f58','Wet Regret']] },
-  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 1.85e7,
+  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 1.9e10,
     paints: [['#9fb83a','Soup'],['#5e3b66','Thunder'],['#e0c23f','Broth'],['#39705a','Goo'],['#f2efc0','Lightning'],['#7fc29a','One Cell'],['#6fae88','Two Cells'],['#c4562e','Hot Bit'],['#3c2d4a','Sky, Unfinished'],['#c9d98a','Froth'],['#7d6a35','Bottom Of The Pan']] },
-  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 6.2e7,
+  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 3.4e10,
     paints: [['#fffbe6','Far Too Hot'],['#12101f','Nothing'],['#ff5a3c','Something'],['#3f2a8c','Space'],['#ffc83d','More Space'],['#e84fa0','Pink, By Accident'],['#1fb5c9','Hydrogen'],['#f0e9ff','Helium, Squeaky'],['#24407a','Everything'],['#ff9a4a','Everything Else'],['#1a1426','Nothing, Matte']] },
-  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 9.7e7,
+  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 2.2e11,
     paints: [['#0a1cff','Blue Before Blue'],['#ffef3d','First Yellow'],['#ff2e63','Unnamed Pink'],['#00d9c0','Wet Light'],['#2a0a4a','The Dark Bit'],['#ff7a1a','Loud Orange'],['#f7f7ff','Nothing Yet'],['#8c1aff','Impossible Violet'],['#19e36b','Too Green'],['#101014','Before Light'],['#ff9ad5','Soft Alarm']] },
-  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 7.2e7,
+  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 4e11,
     paints: [['#c8ccc4','Reception Grey'],['#9db4c0','Hold Music',1],['#e6e2d6','Form 27B'],['#b59f7f','Clipboard'],['#7f8c8d','Carpet Tile'],['#d8d3c3','Someone Coughing'],['#a7b99e','Plastic Plant'],['#f1efe9','Fluorescent'],['#6e7b86','Swivel Chair'],['#cdbf9f','Manila'],['#8d8478','Lukewarm Coffee']] },
 ];
 // Every room is a number of colours thick, and the older the paint, the thicker it went on. Together they say how far you dig, in metres. A stronger tool goes through more colours and more metres with every hit, so the rooms have to get longer.
@@ -63,6 +63,7 @@ C.spanAt = deep => { for (let i = C.CUTS.length - 1; i > 0; i--) { const c = C.C
 C.reach = sim => sim.gear.reach * (1 + (C.span - 1) * 0.35) + C.TALL * (C.span - 1) * 1.15; // the top of a wall seven metres high has to be in reach from the floor
 let near = 0; // Coats to metres. Remembers the last era, since most questions are about the same one.
 C.deep = d => { while (near && d < C.ERAS[near].start) near--; while (near < C.ERAS.length - 1 && d > C.ERAS[near].end) near++; const e = C.ERAS[near]; return e.z0 + (d - e.start) / (e.end - e.start) * (e.z1 - e.z0); };
+C.HARDEST = 4.6e11; // where the last room ends
 C.FINAL = { year: 'The end', name: 'Job application' };
 
 // Shown when a picture is fully revealed (index = era just finished).
@@ -116,7 +117,7 @@ C.TOOLS = [
   { id: 'hole',    name: 'Black hole',    half: 116, power: 1.8e6, swing: 3, quick: 3.95, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
   { id: 'dog',     name: 'The dog',       half: 150, power: 6e6,  swing: 6, quick: 4.1, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true, beat: 0.46 }, // he eats straight off the wall, so nothing has to be carried any more
 ];
-const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 5500, 14000, 28000, 38000, 85000, 150000, 270000, 600000, 1400000, 4500000, 14e6, 38e6, 95e6, 190e6, 480e6, 1.2e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
+const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 4500, 11000, 20000, 33000, 64000, 150000, 290000, 850000, 3200000, 9e6, 20e6, 48e6, 130e6, 320e6, 660e6, 1.5e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
 C.SHOVEL = C.TOOLS.findIndex(t => t.id === 'shovel');
 const strength = t => t.half * t.power * (t.teeth ? 0.56 + 0.44 * t.gap : 1);
 C.needles = i => strength(C.TOOLS[i]) / strength(C.TOOLS[0]);

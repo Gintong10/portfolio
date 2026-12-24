@@ -53,13 +53,14 @@ C.Fx = class Fx {
   clear() { this.path = []; const z = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MAX; i++) this.mesh.setMatrixAt(i, z); this.mesh.instanceMatrix.needsUpdate = true; this.live.clear(); for (const s of [...this.money, ...this.jet]) this.scene.remove(s.m); this.money = []; this.jet = []; for (const d of this.drops) d.on = false; this.flood.visible = false; for (const k of this.lumps) { for (const b of k.all) b.on = false; k.live = 0; for (let i = 0; i < LUMPS; i++) k.m.setMatrixAt(i, z); k.m.visible = false; } for (const b of this.lit) b.t = b.l; for (const b of this.dust) b.m.visible = false; for (const c of this.cans) this.scene.remove(c.m); this.cans = []; for (const b of this.pops) { b.m.visible = false; b.t = b.l; } this.hot = 0; }
 
   // n flakes from a wall position in cells. keep: the share of them that ends up in what you are carrying
-  landed = 0;
+  landed = 0; soft = false;
+  bring(cx, cy, n, spread, colour, size = 1, push = 1) { this.soft = true; this.flakes(cx, cy, n, spread, colour, size, push, 1); this.soft = false; } // from a pet, a bot or a crack: every one of them flies to you. It never stops, so it makes no sound
   many = 1; // how much of it there is, from the settings
   flakes(cx, cy, n, spread, colour, size = 1, push = 1, keep = 0, way = null) { // way: which way they are flung, in metres a second
     n = Math.min(1600, n * this.many); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
     n = Math.floor(n + Math.random()); const c = new T.Color(), far = Math.sqrt(C.span); size *= far; push *= far; // a bigger wall is seen from further away
     for (let i = 0; i < n; i++) { const k = this.next++ % MAX, b = this.bits[k], a = Math.random() * 6.283; const r = Math.sqrt(Math.random()) * spread, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      this.paint.world(Math.max(1, Math.min(W - 1, x)), Math.max(1, Math.min(H - 1, y)), b.p); b.p.z += 0.02; b.v.set(rand(-0.7, 0.7) * push, rand(-0.2, 1.3) * push, rand(0.3, 1.7) * push); if (way) { const q = rand(0.35, 1.1); b.v.x += way[0] * q; b.v.y += way[1] * q; } b.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); b.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); b.s = rand(0.006, 0.017) * size; b.t = 0; b.home = Math.random() < keep ? rand(0.18, 0.6) : 0;
+      this.paint.world(Math.max(1, Math.min(W - 1, x)), Math.max(1, Math.min(H - 1, y)), b.p); b.p.z += 0.02; b.v.set(rand(-0.7, 0.7) * push, rand(-0.2, 1.3) * push, rand(0.3, 1.7) * push); if (way) { const q = rand(0.35, 1.1); b.v.x += way[0] * q; b.v.y += way[1] * q; } b.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); b.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); b.s = rand(0.006, 0.017) * size; b.t = 0; b.home = Math.random() < keep ? rand(0.18, 0.6) : 0; b.soft = this.soft;
       const q = rand(0.8, 1.15); this.mesh.setColorAt(k, c.setRGB(Math.min(1, colour[0] / 255 * q), Math.min(1, colour[1] / 255 * q), Math.min(1, colour[2] / 255 * q), T.SRGBColorSpace)); this.live.add(k); }
     if (n) this.mesh.instanceColor.needsUpdate = true;
   }
@@ -96,7 +97,7 @@ C.Fx = class Fx {
   update(dt, hooks) {
     this.trail(dt); this.stream(dt, hooks); this.debris(dt, hooks); this.fly(dt, hooks); const { o } = this; let moved = false;
     for (const k of this.live) { const b = this.bits[k]; moved = true;
-      if (b.home && (b.t += dt) > b.home) { const late = b.t - b.home; b.p.lerp(hooks.cup, 1 - Math.exp(-dt * (2 + late * 42))); if (late > 0.8 || b.p.distanceTo(hooks.cup) < 0.07) { b.s = 0; this.live.delete(k); this.landed++; } o.position.copy(b.p); o.rotation.copy(b.r); o.scale.setScalar(b.s); o.updateMatrix(); this.mesh.setMatrixAt(k, o.matrix); continue; }
+      if (b.home && (b.t += dt) > b.home) { const late = b.t - b.home; b.p.lerp(hooks.cup, 1 - Math.exp(-dt * (2 + late * 42))); if (late > 0.8 || b.p.distanceTo(hooks.cup) < 0.07) { b.s = 0; this.live.delete(k); if (!b.soft) this.landed++; } o.position.copy(b.p); o.rotation.copy(b.r); o.scale.setScalar(b.s); o.updateMatrix(); this.mesh.setMatrixAt(k, o.matrix); continue; }
       if (this.pull) { const d = o.position.subVectors(this.pull, b.p), l = d.length(); if (l < 0.14) { b.s = 0; b.p.y = 0; } else b.v.addScaledVector(d, dt * 40 / (l * l + 0.15)); } b.v.y -= 7.5 * dt; b.v.multiplyScalar(1 - 1.5 * dt); b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt;
       if (b.p.z < 0) { const side = WIDE / 2 * C.spanAt(-b.p.z); if (Math.abs(b.p.x) > side - 0.02) { b.p.x = Math.sign(b.p.x) * (side - 0.02); b.v.x *= -0.3; } if (this.paint.solid(b.p.x, Math.max(0.02, b.p.y), b.p.z - 0.01)) { b.p.z += 0.03; b.v.z = Math.abs(b.v.z) * 0.4 + 0.2; } }
       if (b.p.y < 0.016) { b.p.y = rand(0.006, 0.03); b.r.set(-Math.PI / 2 + rand(-0.3, 0.3), rand(-0.3, 0.3), b.r.z); this.live.delete(k); }

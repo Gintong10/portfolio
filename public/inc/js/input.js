@@ -1,6 +1,19 @@
 // Keys and controllers. main.js asks what is held. The menu gets moves and presses.
 {
 const C = globalThis.Coats, ALSO = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight' }; // these always work too
+// Chrome now and then reports one enormous move while the mouse is locked, often half a window long, and the view would whip round. A hand cannot do that: it speeds up over a few reports.
+// So a move that comes out of nowhere waits for the next one. If the hand really is that fast, the next one agrees and both count. If not, it is thrown away. late: how long the last frame took, because after a slow frame an honest move is longer too.
+C.Steady = class Steady {
+  fast = 0; at = 0; held = null; quiet = 0;
+  reset(t, wait = 0) { this.fast = 0; this.held = null; this.quiet = t + wait; }
+  move(dx, dy, t, late = 17) { // gives back how far to turn: [x, y], or null for not at all
+    if (t < this.quiet) return null; const size = Math.hypot(dx, dy), gap = t - this.at; this.at = t; this.fast *= Math.exp(-gap / 90);
+    const most = Math.max(110 * Math.min(4, Math.max(1, late / 17)), this.fast * 3.5), was = this.held; this.held = null;
+    if (size > most) { if (was && gap < 120 && was[0] * dx + was[1] * dy > 0.5 * was[2] * size && size > was[2] * 0.3 && size < was[2] * 3.5) { this.fast = size; return [dx + was[0], dy + was[1]]; } this.held = [dx, dy, size]; return null; }
+    if (was && gap < 120 && size > was[2] * 0.3 && was[0] * dx + was[1] * dy > 0.5 * was[2] * size) { this.fast = size; return [dx + was[0], dy + was[1]]; }
+    this.fast = Math.max(this.fast, size); return [dx, dy];
+  }
+};
 // Standard layout: 0 A, 1 B, 2 X, 3 Y, 4 LB, 5 RB, 6 LT, 7 RT, 8 view, 9 menu, 10 left stick, 12 to 15 d-pad.
 const dead = v => { const a = Math.abs(v); return a < 0.16 ? 0 : Math.sign(v) * ((a - 0.16) / 0.84); };
 C.Input = class Input {
