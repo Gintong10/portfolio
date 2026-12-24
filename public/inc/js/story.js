@@ -81,5 +81,5 @@ C.TEXTS = [
   on('huge', 1, G, 'if u find a really big bill in there its mine. i wondered where i put that wall'),
 ];
 // Which texts are due and not yet sent.
-C.dueText = sim => C.TEXTS.findIndex((m, i) => { if (sim.sent.includes(i)) return false; if (m.c !== undefined) return sim.coats >= m.c; const tool = C.TOOLS.findIndex(t => t.id === m.on); return tool > 0 ? sim.tool >= tool : (sim.stats[m.on] ?? sim.levels[m.on] ?? 0) >= m.n; });
+C.dueText = sim => C.TEXTS.findIndex((m, i) => { if (sim.sent.includes(i)) return false; if (m.c !== undefined) return sim.coats >= m.c; const tool = C.TOOLS.findIndex(t => t.id === m.on); return tool > 0 ? sim.owned >= tool : (sim.stats[m.on] ?? sim.levels[m.on] ?? 0) >= m.n; });
 }

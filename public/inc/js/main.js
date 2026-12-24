@@ -47,8 +47,8 @@ const menu = new C.Menu({ sim, settings, feats, act: {
   sound: (n, id) => { sound.start(); if (id === 'dog') return sound.whine(); if (id !== 'music' || playing) NOISES[n]?.(); },
 } });
 function enter() { menu.close(); $('hud').hidden = false; playing = true; input.clear(); press = false; edge.set(0, 0); lock(); }
-function pause() { if (!playing) return; playing = false; press = false; letSlip(); $('hud').hidden = true; input.clear(); document.exitPointerLock?.(); sound.radio(0, 0); sound.scrape(sim.tool, 0, false); store.save(); menu.open('pause'); }
-function title() { playing = false; $('hud').hidden = true; stage(true); document.exitPointerLock?.(); sound.radio(0, 0); sound.scrape(sim.tool, 0, false); menu.open('title'); }
+function pause() { if (!playing) return; playing = false; press = false; letSlip(); $('hud').hidden = true; input.clear(); document.exitPointerLock?.(); sound.radio(0, 0); sound.tune(false); sound.scrape(sim.tool, 0, false); store.save(); menu.open('pause'); }
+function title() { playing = false; $('hud').hidden = true; stage(true); document.exitPointerLock?.(); sound.radio(0, 0); sound.tune(false); sound.scrape(sim.tool, 0, false); menu.open('title'); }
 
 // ---- the title scene: the dog, sitting in a tunnel that is not yours yet
 const star = new C.Dog(), OFF = 60, DEEP = 230000; star.g.position.set(OFF + 0.6, 0, -10.2); star.g.visible = false; scene.add(star.g); let posing = false;
@@ -84,10 +84,19 @@ function arrive() {
 function letGo() { if (!S.toggle || sim.phase === 'end') press = false; }
 addEventListener('mousedown', e => { if (!playing || e.target.closest?.('#menu')) return; if (!locked) lock(); if (e.button === 2) return toss(); if (!e.button) squeeze(); });
 addEventListener('mouseup', e => { if (!e.button) letGo(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { press = false; if (S.away) sound.mute(true); if (playing && !C.quick) pause(); }); addEventListener('focus', () => sound.mute(false));
-function tune() { if (!sim.levels.radio) return; station = ((station ?? sim.levels.radio) + 1) % (sim.levels.radio + 1); sound.clunk(); }
-addEventListener('keydown', e => { if (e.code === 'F11' || (e.code === 'Enter' && e.altKey)) { e.preventDefault(); if (!e.repeat) { settings.set('full', !S.full); menu.box.querySelector('#set-full')?.redraw(); } return; } if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (input.is(e.code, 'use')) squeezeOrUse(); if (input.is(e.code, 'throw')) toss(); if (input.is(e.code, 'radio')) tune(); if (input.is(e.code, 'pause') || e.code === 'Escape') { e.stopImmediatePropagation(); pause(); } }, true);
+const playlist = () => station ?? sim.levels.radio; function tune() { const s = playlist(); station = s < 0 ? (sim.levels.radio ? 1 : 0) : s === 0 ? -1 : s < sim.levels.radio ? s + 1 : 0; sound.clunk(); } // the stations you own, then the tune, then nothing
+// ---- changing tools. k: 1 for the next one, -1 for the one before. Not while you hold on to a strip, and not with a pen in your hand
+let rolled = 0, rolledAt = 0, stepped = 0, named = 0;
+function change(k) {
+  if (!playing || grab || sim.phase === 'end') return; const to = sim.tool + k; if (to < 0 || to > sim.owned) { if (sim.owned) { sound.move(); } return; }
+  const eats = C.TOOLS[to].id === 'dog', sold = eats ? sim.worth : 0; if (!sim.take(to)) return; mighty.was = 0; hide('times', true); sound.pick(to / Math.max(1, sim.owned)); input.shake(0.12, 0.35, 45); kick.u += 0.25; if (sold >= 0.01) { gain(sold); pulse('money'); } nameTool();
+}
+function nameTool() { set('belt-name', sim.gear.name); hide('belt-name', false); named = 1.5; const s = $('slots'); s.classList.remove('go'); void s.offsetWidth; s.classList.add('go'); }
+// A wheel comes in clicks, a trackpad in a long stream. One click is one tool. In a stream you have to go some way for each.
+addEventListener('wheel', e => { if (!playing || e.ctrlKey) return; const d = e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? 400 : 1), t = performance.now(), flows = t - rolledAt < 60; rolledAt = t; if (!d) return; if (!flows || Math.sign(d) !== Math.sign(rolled)) rolled = 0; rolled += d; if ((flows && Math.abs(rolled) < 100) || t - stepped < 75) return; rolled = 0; stepped = t; change(Math.sign(d)); }, { passive: true });
+addEventListener('keydown', e => { if (e.code === 'F11' || (e.code === 'Enter' && e.altKey)) { e.preventDefault(); if (!e.repeat) { settings.set('full', !S.full); menu.box.querySelector('#set-full')?.redraw(); } return; } if (!playing) return; if (['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; if (input.is(e.code, 'use')) squeezeOrUse(); if (input.is(e.code, 'throw')) toss(); if (input.is(e.code, 'radio')) tune(); if (input.is(e.code, 'next')) change(1); if (input.is(e.code, 'prev')) change(-1); if (input.is(e.code, 'pause') || e.code === 'Escape') { e.stopImmediatePropagation(); pause(); } }, true);
 const squeezeOrUse = () => { if (target) use(); };
-input.onPress = i => { sound.start(); if (!playing) { if (i === 0) menu.press(); if (i === 1) menu.back(); if (i === 4) menu.turn(-1); if (i === 5) menu.turn(1); if (i === 9 && menu.kind === 'pause') menu.act.resume(); return; } if (i === 7 || i === 2) squeeze(); if (i === 5 || i === 6) toss(); if (i === 3) tune(); if (i === 9) pause(); };
+input.onPress = i => { sound.start(); if (!playing) { if (i === 0) menu.press(); if (i === 1) menu.back(); if (i === 4) menu.turn(-1); if (i === 5) menu.turn(1); if (i === 9 && menu.kind === 'pause') menu.act.resume(); return; } if (i === 7 || i === 2) squeeze(); if (i === 5 || i === 6) toss(); if (i === 3) tune(); if (i === 14) change(-1); if (i === 15) change(1); if (i === 9) pause(); };
 input.onLift = i => { if (i === 7 || i === 2) letGo(); }; input.onNav = (x, y) => menu.nav(x, y); input.onLost = pause;
 addEventListener('pagehide', () => { if (playing || menu.kind === 'pause') store.save(true); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { if (playing) store.save(); sound.scrape(sim.tool, 0, false); } });
 function restart(shift) { if (shift) sim.shifts++; else { sim.shifts = 0; sim.curios = []; } sim.reset(); props.clear(); strips.clear(); letSlip(); station = null; $('phone').hidden = true; textWait = 6; textLeft = 0; pen.len = pen.idle = 0; if (paint.covers[C.ERAS.length]) { paint.covers[C.ERAS.length].t.dispose(); delete paint.covers[C.ERAS.length]; } paint.setEra(); fx.clear(); loot.clear(); owed = 0; pay = room.dog.load = null; hands.pouring = 0; bots.splice(0).forEach(b => scene.remove(b)); Object.assign(me, { x: 0.35, z: 2.75, y: 0, yaw: 0, pitch: -0.05, low: 0 }); room.trolley.position.copy(room.home); room.leave(); opening = 1; note(null); }
@@ -110,7 +119,8 @@ function use() {
     const dog = room.dog; if (sim.bucket < 0.5) { dog.stroke(); sim.stats.pets++; input.shake(0.2, 0.5, 90); return sound.whine(); }
     const mix = hands.recent, c = mix.length ? [0, 1, 2].map(i => mix.reduce((s, q) => s + q[i], 0) / mix.length) : null, n = Math.min(1600, 8 * sim.bucket ** 0.45), heft = (n / 1600) ** 0.6, secs = 0.45 + 1.25 * heft; // the more there is, the more you see and the longer it pours
     fx.feed(n, secs, heft, mix); hands.pour(sim.bucket, secs); sound.munch(secs, heft); input.shake(0.2 + heft * 0.3, 0.5, 90 + heft * 900); const { got, big } = sim.pour(); owed += got; burped = false; dog.eat(c, big, secs, heft); return; }
-  if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; const big = id === 'tool' || id === 'bucket'; if (id === 'tool') fresh = true; sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
+  if (id === 'tool' && sim.tool !== sim.owned) mighty.was = mighty.shown = sim.topForce; // the leap is from the best you had, not from the one you were holding
+  if (sim.buy(id)) { if (id === 'radio') station = sim.levels.radio; if (id === 'meter') { hide('flow', false); pulse('flow'); } const big = id === 'tool' || id === 'bucket'; if (id === 'tool') { fresh = true; nameTool(); } sound.buy(big); pulse('money'); store.soon(); if (big && sim.phase === 'scrape') { note(label(id)); noteLeft = 4; } } else sound.clunk();
 }
 function toss() { if (sim.throwCan()) { sound.toss(); const d = new T.Vector3(); cam.getWorldDirection(d); fx.can(cam.position, d); } else if (sim.levels.strip) sound.clunk(); }
 const label = id => id === 'tool' ? [sim.gear.name, `${C.power(C.needles(sim.tool))} needle power. ${sim.gear.blurb}.`] : [sim.vessel.name, `${sim.capacity >= 1e9 ? 'Holds everything.' : `Holds ${whole(sim.capacity)} flakes.`} ${sim.vessel.blurb}.`];
@@ -140,7 +150,7 @@ function fits(x, z, low) { if (z - RADIUS >= 0) return true; const g = ledge(x, 
 function free(x, z) {
   if ((z > -0.1 && Math.abs(x) > ROOM.x - RADIUS) || z > ROOM.z - RADIUS) return false;
   for (const b of room.blocks) if (Math.abs(x - b.x) < b.w + RADIUS && Math.abs(z - b.z) < b.d + RADIUS) return false;
-  const t = room.trolley.position; if (Math.abs(x - t.x) < 0.24 + RADIUS && z > t.z - 2.2 - RADIUS && z < t.z + 1.12 + RADIUS) return false;
+  const t = room.trolley.position; if (Math.abs(x - t.x) < 0.24 + RADIUS && z > t.z - 2.2 - RADIUS && z < t.z + C.REAR - 0.09 + RADIUS) return false;
   return fits(x, z, me.low);
 }
 // Something has moved into you. Go to the nearest place where you fit, and nowhere else.
@@ -168,28 +178,34 @@ function aim() {
 
 let held = [0, 0]; // where the tool is. It follows the crosshair only as fast as you can scrape
 function scrape(dt, wall) {
-  let working = false, removed = 0; contact = fx.pull = null; if (!wall) { prev = null; sim.rest(); return 0; }
+  let working = false, removed = 0; contact = fx.pull = null; if (!wall) { prev = null; sim.rest(dt); return 0; }
   if (sim.phase === 'end') { contact = wall.p.clone().applyMatrix4(cam.matrixWorldInverse); return false; }
   const t = sim.gear, on = press && armed && sim.canScrape && !sim.full;
-  if (on && prev) { const dx = wall.cx - held[0], dy = wall.cy - held[1], k = Math.min(1, sim.pace * dt / (Math.hypot(dx, dy) || 1)); held[0] += dx * k; held[1] += dy * k; } else held = [wall.cx, wall.cy];
-  if (on) phase += dt * 13.8 * sim.speed; const a = on ? t.swing : 0, x = held[0] + Math.sin(phase) * a, y = held[1] + Math.cos(phase * 0.5) * a * 0.3;
-  if (on) { working = true; const d = sim.depthAt(x, y); if (prev && Math.hypot(x - prev[0], y - prev[1]) < 170) removed = sim.stroke(prev[0], prev[1], x, y); removed += sim.hold(x, y, dt); const went = prev ? Math.min(1, Math.hypot(x - prev[0], y - prev[1]) / dt / (t.swing * 13.8 * sim.speed + 60)) : 0; prev = [x, y]; if (CRIES[t.id] && (honk -= dt) < 0) { const [f, a, b] = CRIES[t.id]; honk = a + Math.random() * b; sound[f](); } moved = Math.min(1, t.swing / 40 + 0.3) * (0.3 + 0.7 * went) * (0.62 + 0.38 * Math.min(1, sim.speed)); // you can hear every stroke
+  const from = phase, [hx, hy] = held; if (on && prev) { const dx = wall.cx - held[0], dy = wall.cy - held[1], k = Math.min(1, sim.pace * dt / (Math.hypot(dx, dy) || 1)); held[0] += dx * k; held[1] += dy * k; } else held = [wall.cx, wall.cy];
+  if (on) phase += dt * sim.sweep; const a = on ? t.swing : 0, x = held[0] + Math.sin(phase) * a, y = held[1] + Math.cos(phase * 0.5) * a * 0.3;
+  if (on) { working = true; const d = sim.depthAt(x, y); if (prev) { if (Math.hypot(held[0] - hx, held[1] - hy) < 170) removed = sim.swing(hx, hy, held[0], held[1], from, phase); swish(hx, hy, from); } else touch(t); removed += sim.hold(x, y, dt); const went = prev ? Math.min(1, Math.hypot(x - prev[0], y - prev[1]) / dt / (t.swing * sim.sweep + 60)) : 0; prev = [x, y]; if (CRIES[t.id] && (honk -= dt) < 0) { const [f, a, b] = CRIES[t.id]; honk = a + Math.random() * b; sound[f](); } moved = Math.min(1, t.swing / 40 + 0.3) * (0.3 + 0.7 * went) * (0.62 + 0.38 * Math.min(1, sim.speed)); // you can hear every stroke
     const turned = Math.floor(phase / Math.PI) !== half; half = Math.floor(phase / Math.PI); if (removed && !t.beat) shed(removed, x, y, d, dt, turned); }
-  else { prev = null; sim.rest(); if (press && sim.full && (clunk -= dt) < 0) { clunk = 0.45; sound.clunk(); pulse('bucket'); } }
+  else { prev = null; sim.rest(dt); if (press && sim.full && (clunk -= dt) < 0) { clunk = 0.45; sound.clunk(); pulse('bucket'); } }
   const p = wall.p.clone(); p.x += (x - wall.cx) * C.cell; p.y -= (y - wall.cy) * C.cell; if (on) p.z = -C.deep(sim.depthAt(held[0], held[1])); if (on && t.id === 'hole') fx.pull = p.clone().setZ(p.z + 0.2); contact = p.applyMatrix4(cam.matrixWorldInverse); return working;
 }
+
+// The streak a hand tool leaves in the air, in its own colour, as a curve and not as corners.
+const BLUR = { needle: '#7d878d', pick: '#c98f35', fork: '#ffffff', hand: '#9c5f3c', card: '#a3247c', chisel: '#7d868b', grater: '#8d979c', shovel: '#1b66c4' };
+function swish(x0, y0, from) { if (sim.gear.powered) return; const n = Math.max(1, Math.ceil((phase - from) / 0.22)), a = sim.gear.swing; for (let i = 1; i <= n; i++) { const k = i / n, p = from + (phase - from) * k; fx.swish(paint.world(Math.max(0, Math.min(W - 1, x0 + (held[0] - x0) * k + Math.sin(p) * a)), Math.max(0, Math.min(H - 1, y0 + (held[1] - y0) * k + Math.cos(p * 0.5) * a * 0.3)), new T.Vector3()), sim.half * C.cell, BLUR[sim.gear.id]); } }
+function touch(t) { const i = sim.tool / (C.TOOLS.length - 1); if (!t.beat) { kick.u += 0.22 + i * 0.4; kick.v += 0.08 + i * 0.2; } } // the tool lands on the wall, and you feel it
 
 // ---- what comes off. The number on the left of the screen decides how much: every upgrade that makes you stronger makes more of a mess.
 let half = 0, lumps = 0, puffs = 0, fresh = false, best = { t: -1, v: 0 }; const kick = { p: 0, v: 0, r: 0, w: 0, z: 0, u: 0 };
 const chunky = r => Math.min(r * C.cell, 0.34 * Math.sqrt(C.span)); // how big a lump may be, in metres. Any bigger and it hides the wall
 const mess = () => { const n = 20 * sim.force ** 0.25; return n / (1 + n / 3200); }, stripes = (removed, r) => { const e = C.ERAS[sim.era]; return removed / (r * r * 2.6) / ((e.end - sim.start) / e.bands); }; // stripes: how many colours deep that went
+const fling = (k = 1) => { const v = Math.max(-2.8, Math.min(2.8, Math.cos(phase) * sim.gear.swing * sim.sweep * C.cell * 0.4)) * k; return [v, 0.25 * Math.abs(v)]; }; // chips fly the way the blade goes
 function shed(removed, x, y, d, dt, turned) { // tools that never stop
   const t = sim.gear, f = C.FEEL[t.id], c = paint.colourAt(d, x, y), r = sim.half, cut = stripes(removed, r) / dt, k = Math.max(0.6, Math.min(2.2, 0.5 + cut * 0.13)), e = C.ERAS[sim.era], deep = Math.min(0.16, Math.max(0.01, (e.z1 - e.z0) / e.bands * Math.min(3, 0.6 + cut * 0.3)));
-  if (best.t !== sim.tool) best = { t: sim.tool, v: 0 }; best.v = Math.max(best.v * (1 - dt * 0.5), removed / dt); debt = Math.min(200, debt + dt * mess() * Math.max(0.2, Math.sqrt(removed / dt / best.v))); if (debt >= 1) { const n = debt; fx.flakes(x, y, n, r * 0.7, c, Math.min(3.6, 0.45 + Math.sqrt(t.half) * 0.22), 0.8 + k * 0.35); hands.speck(c, Math.min(10, 1 + n * 0.3)); debt = 0; }
+  if (best.t !== sim.tool) best = { t: sim.tool, v: 0 }; best.v = Math.max(best.v * (1 - dt * 0.5), removed / dt); debt = Math.min(200, debt + dt * mess() * Math.max(0.2, Math.sqrt(removed / dt / best.v))); if (debt >= 1) { const n = debt; fx.flakes(x, y, n, r * 0.7, c, Math.min(3.6, 0.45 + Math.sqrt(t.half) * 0.22), 0.8 + k * 0.35, 0, fling()); hands.speck(c, Math.min(10, 1 + n * 0.3)); debt = 0; }
   if (f.lump) { lumps += dt * f.lump * k; if (lumps >= 1) { fx.lump(x, y, lumps | 0, r * 0.6, chunky(r * 0.42), deep, 0.75 + k * 0.25); lumps %= 1; } }
   if (f.dust) { puffs += dt * f.dust; if (puffs >= 1) { fx.puffs(x, y, puffs | 0, r * 0.5, r * C.cell * 1.1, c, 0.7, 0.3); puffs %= 1; } }
   if (f.spark) fx.spray(x, y, f.spark * dt * k, r * 0.5); if (f.glow) fx.shine(paint.world(x, y), r * C.cell * 2 * (1 + f.glow[1]), f.glow[0], 0.3 + f.glow[1] * 0.3);
-  if (f.hum) shake = Math.max(shake, f.hum * k); if (turned && f.tick) { shake = Math.max(shake, f.tick); kick.w += (Math.cos(phase) > 0 ? 1 : -1) * f.tick * 1.1; } if (fresh) leap(x, y, c);
+  if (f.hum) shake = Math.max(shake, f.hum * k); if (turned && f.tick) { if (!t.powered) { const n = Math.min(26, mess() * 0.07); if (n >= 1) fx.flakes(x, y, n, r * 0.6, c, Math.min(3.6, 0.6 + Math.sqrt(t.half) * 0.24), 1.1 + k * 0.4, 0, fling(-1.3)); kick.z += Math.min(0.012, f.tick * 0.02); } shake = Math.max(shake, f.tick); kick.w += (Math.cos(phase) > 0 ? 1 : -1) * f.tick * 1.1; } if (fresh) leap(x, y, c);
 }
 function blow(e) { // tools that hit
   const f = C.FEEL[e.id], c = paint.colourAt(e.d, e.x, e.y), cut = stripes(e.removed, e.r), k = Math.max(0.6, Math.min(2, 0.55 + cut * 0.11)), q = C.ERAS[sim.era], deep = Math.min(0.22, Math.max(0.012, (q.z1 - q.z0) / q.bands * Math.min(4, 0.6 + cut * 0.5))), h = f.hit * (0.7 + 0.3 * k), big = Math.min(1.4, h);
@@ -250,7 +266,13 @@ const said = {}, set = (id, t) => { if (said[id] !== t) $(id).textContent = said
 const flow = { was: 0, all: [], now: 0, wait: 0, tick: 0, add: 0 };
 function count(dt) {
   if (sim.shed < flow.was) flow.was = 0; flow.add += sim.shed - flow.was; flow.was = sim.shed; if ((flow.tick += dt) >= 0.1) { flow.all.push(flow.add / flow.tick); flow.add = flow.tick = 0; if (flow.all.length > 25) flow.all.shift(); }
-  const v = flow.all.reduce((a, b) => a + b, 0) / Math.max(10, flow.all.length); flow.now += (v - flow.now) * (1 - Math.exp(-dt * 7)); if (flow.now < 0.05 && !v) flow.now = 0; if ((flow.wait -= dt) > 0) return; flow.wait = 0.12; set('rate', flow.now < 9.95 ? flow.now.toFixed(1) : C.short(flow.now)); hide('flow', sim.phase === 'end');
+  const v = flow.all.reduce((a, b) => a + b, 0) / Math.max(10, flow.all.length); flow.now += (v - flow.now) * (1 - Math.exp(-dt * 7)); if (flow.now < 0.05 && !v) flow.now = 0; if ((flow.wait -= dt) > 0) return; flow.wait = 0.12; set('rate', flow.now < 9.95 ? flow.now.toFixed(1) : C.short(flow.now)); hide('flow', sim.phase === 'end' || !sim.levels.meter);
+}
+// The belt: a window on the tools you own, with the one in your hand near the middle.
+const icons = [], belt = { key: '' };
+function wear(dt) {
+  hide('belt', !sim.owned || sim.phase === 'end'); if (named > 0 && (named -= dt) <= 0) hide('belt-name', true); if (!sim.owned) return; const n = Math.min(sim.owned + 1, innerWidth / zoomed < 900 ? 5 : 7), first = Math.max(0, Math.min(sim.owned + 1 - n, sim.tool - (n >> 1))), all = Array.from({ length: n }, (_, i) => first + i), blank = all.find(i => !icons[i]);
+  if (blank !== undefined) { icons[blank] = hands.shot(gl, blank); belt.key = ''; } const key = [first, n, sim.tool, sim.owned].join(); if (belt.key === key) return; belt.key = key; $('slots').replaceChildren(...all.filter(i => icons[i]).map(i => { const c = icons[i]; c.className = i === sim.tool ? 'on' : (i === first && first > 0) || (i === first + n - 1 && i < sim.owned) ? 'more' : ''; return c; }));
 }
 function hud() {
   const open = sim.phase === 'reveal' || sim.phase === 'end', era = open ? C.ERAS[sim.era + 1] ?? C.FINAL : C.ERAS[sim.era];
@@ -281,18 +303,18 @@ function step(dt) {
   while (bots.length < sim.levels.crew) { const b = C.makeBot(bots.length); bots.push(b); scene.add(b); b.position.set(0, 1, 0.1 - C.deep(sim.coats)); }
   const v = new T.Vector3(); sim.crew.forEach((a, i) => { const b = bots[i]; if (!b) return; b.visible = sim.phase !== 'end'; paint.world(a.x, a.y, v); b.position.x = v.x; b.position.y = v.y; b.scale.setScalar(C.span ** 0.8); b.position.z += (v.z + 0.02 - b.position.z) * Math.min(1, dt * 9); let r = Math.atan2(-a.uy, a.ux) - b.rotation.z; r = Math.atan2(Math.sin(r), Math.cos(r)); b.rotation.z += r * Math.min(1, dt * 8); if (sim.canScrape && Math.random() < 0.2) fx.flakes(a.x + a.ux * 18, a.y + a.uy * 18, 1, 8, paint.colourAt(sim.depthAt(a.x, a.y), a.x, a.y)); });
   if (sim.phase === 'release') for (let i = 0; i < 7; i++) { const x = Math.random() * W, y = Math.random() * H, d = sim.depthAt(x, y); if (d < sim.floor) fx.flakes(x, y, 5, 16, paint.colourAt(d, x, y), 2); }
-  if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working, phase, sim.speed, sim.force);
-  if (playing) { const p = room.trolley.position, on = sim.levels.radio ? station ?? sim.levels.radio : 0, beat = sound.radio(on, Math.max(0, 1 - Math.hypot(me.x - p.x, me.z - p.z) / 9)) || 0; room.radio.visible = sim.levels.radio > 0; room.cones.forEach(c => c.scale.set(1 + beat * 0.16, 1, 1 + beat * 0.16)); room.bars.forEach((l, i) => (l.visible = on > 0 && i < beat * 7 + Math.random() * 3)); }
-  if (burped && owed && !room.dog.load && !fx.jet.length) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; hooks.lap.copy(cam.position).y -= 0.34; hooks.eye = cam.position; room.update(dt, sim, target, cam.position); paint.update(dt); cam.localToWorld(hooks.cup.copy(hands.cups[sim.levels.bucket].g.position).add(LIP)); if (fx.flood.visible) room.dog.mouth.getWorldPosition(hooks.mouth); hooks.eye = cam.position; fx.dim = me.z < -1 ? 0.55 : 0.95; fx.update(dt, hooks); if (fx.landed && (patter -= dt) < 0) { patter = 0.045; sound.patter(Math.min(1, fx.landed / 8), Math.min(1, sim.bucket / sim.capacity)); fx.landed = 0; } props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
+  if (sim.phase === 'end' && playing) sign(dt, wall); if (playing) phone(dt); sound.scrape(sim.tool, working ? moved : 0, !!working, phase, sim.sweep / 13.8, sim.force);
+  if (playing) { const p = room.trolley.position, on = Math.max(0, playlist()), beat = sound.radio(on, Math.max(0, 1 - Math.hypot(me.x - p.x, me.z - p.z) / 9)) || 0; room.radio.visible = sim.levels.radio > 0; room.cones.forEach(c => c.scale.set(1 + beat * 0.16, 1, 1 + beat * 0.16)); room.bars.forEach((l, i) => (l.visible = on > 0 && i < beat * 7 + Math.random() * 3)); }
+  sound.tune(playing && playlist() === 0); if (burped && owed && !room.dog.load && !fx.jet.length) { owed *= Math.exp(-dt * 7); if (owed < Math.max(0.01, sim.money * 0.003)) owed = 0; } hooks.pocket.copy(cam.position).y -= 0.4; hooks.lap.copy(cam.position).y -= 0.34; hooks.eye = cam.position; room.update(dt, sim, target, cam.position); paint.update(dt); cam.localToWorld(hooks.cup.copy(hands.cups[sim.levels.bucket].g.position).add(LIP)); if (fx.flood.visible) room.dog.mouth.getWorldPosition(hooks.mouth); hooks.eye = cam.position; fx.dim = me.z < -1 ? 0.55 : 0.95; fx.update(dt, hooks); if (fx.landed && (patter -= dt) < 0) { patter = 0.045; sound.patter(Math.min(1, fx.landed / 8), Math.min(1, sim.bucket / sim.capacity)); fx.landed = 0; } props.update(dt, cam, sees, spot); grip.set(0.17 * Math.sign(grab?.ux || 1), -0.13, -0.62 + tension * 0.1); cam.localToWorld(grip); grip.z = Math.max(grip.z, foot.z - 9); strips.update(dt, spot, grab, grip, tension, hooks.thud, cam.position); hands.grip = !!grab; if (grab && strips.end(grab)) contact = strips.end(grab).clone().applyMatrix4(cam.matrixWorldInverse); loot.update(dt, cam, hooks.pocket);
   const inside = Math.max(0, Math.min(1, -me.z / 2.5)); const wide = C.spanAt(-me.z); head.intensity = 0.25 + inside * 4.6 * wide ** 1.3; head.position.copy(cam.position); head.position.y += 0.08; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 2.9 - inside * 1.7; sound.space(playing ? inside * (0.3 + 0.7 * Math.min(1, -me.z / 14)) : 0);
-  hands.update(dt, sim, contact, !!working, now, bob, turn); turn.set(0, 0);
-  if (playing) { count(dt); hud(); if (!$('note').hidden && (noteLeft -= dt) < 0) $('note').hidden = true; if (featLeft > 0 && (featLeft -= dt) <= 0) $('feat').hidden = true; if (gainLeft > 0 && (gainLeft -= dt) <= 0) $('gain').hidden = true; } if ((saveAt -= dt) < 0) { saveAt = 10; if (playing) store.soon(); } if (store.packing) store.pack();
+  hands.phase = phase; hands.update(dt, sim, contact, !!working, now, bob, turn); turn.set(0, 0);
+  if (playing) { count(dt); hud(); wear(dt); if (!$('note').hidden && (noteLeft -= dt) < 0) $('note').hidden = true; if (featLeft > 0 && (featLeft -= dt) <= 0) $('feat').hidden = true; if (gainLeft > 0 && (gainLeft -= dt) <= 0) $('gain').hidden = true; } if ((saveAt -= dt) < 0) { saveAt = 10; if (playing) store.soon(); } if (store.packing) store.pack();
   gl.clear(); gl.render(scene, cam); gl.clearDepth(); gl.render(hands.scene, hands.cam);
 }
 // The title screen: the camera breathes, and the dog does what he likes.
 function showroom(dt) {
   const w = cam.aspect < 1.2 ? 0.55 : 0; cam.position.set(OFF - 0.15 + Math.sin(now * 0.21) * 0.07, 0.98 + Math.sin(now * 0.33) * 0.03, -8.75 + w); cam.rotation.set(-0.1 + Math.sin(now * 0.27) * 0.006, -0.06 + Math.sin(now * 0.19) * 0.012, 0); cam.updateMatrixWorld(); cam.getWorldDirection(dir);
-  star.update(dt, sim, cam.position, false); paint.update(dt); sound.radio(1, 0.12); head.intensity = 4.2; head.position.copy(cam.position); head.position.y += 0.35; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 1.5; gl.clear(); gl.render(scene, cam);
+  star.update(dt, sim, cam.position, false); paint.update(dt); sound.tune(false); sound.radio(1, 0.12); head.intensity = 4.2; head.position.copy(cam.position); head.position.y += 0.35; head.target.position.copy(cam.position).addScaledVector(dir, 4); head.target.updateMatrixWorld(); room.hemi.intensity = 1.5; gl.clear(); gl.render(scene, cam);
 }
 
 paint.onFit = () => room.fit(); room.sees = sees; hands.eater.onBurp = () => { if (playing && (hands.ate ?? 0) > 6) { hands.ate = 0; sound.burp(0.5); } }; arrive(); settings.all(); await at(0.86); await Promise.race([sound.ready, new Promise(r => setTimeout(r, 6000))]); if (sim.phase === 'end') ink(); if (sim.phase === 'reveal' || (sim.phase === 'end' && !sim.signed)) note(C.NOTES[sim.era]);
@@ -302,7 +324,7 @@ gl.setScissorTest(true); gl.setScissor(0, 0, 1, 1); gl.clear(); gl.render(scene,
 title(); step(0.016); await C.loading.finish(); last = performance.now(); requestAnimationFrame(frame); if (globalThis.desktop) { sound.start(); desktop.ready(); }
 
 // For the browser console: coats.give(5000), coats.skip() to finish an era, coats.jump(7) to start any era (0 to 17).
-globalThis.coats = { get density() { return density; }, sim, me, paint, room, props, sound, phone, rip: () => { spot = sim.spots[0]; if (spot) rip(); }, strips, get grab() { return grab; }, fx, loot, hands, cam, gl, play: () => { stage(false); enter(); }, pause, title, menu, settings, feats, input, star, scene, head, step, press: on => { press = on; armed = true; }, give(n) { sim.pay(n); },
+globalThis.coats = { get density() { return density; }, sim, me, paint, room, props, sound, phone, rip: () => { spot = sim.spots[0]; if (spot) rip(); }, strips, get grab() { return grab; }, change, fx, loot, hands, cam, gl, play: () => { stage(false); enter(); }, pause, title, menu, settings, feats, input, star, scene, head, step, press: on => { press = on; armed = true; }, give(n) { sim.pay(n); },
   arrive, widen, get opening() { return opening; }, skip() { const was = C.span; if (sim.nextEra()) { paint.setEra(); if (C.span > was) widen(); } note(null); sim.phase = 'release'; sim.releaseT = 0; },
   jump(k) { if (posing) stage(false); sim.era = k; const d = sim.start; sim.depth.fill(d); sim.sum = d * W * H; sim.exposed = 0; sim.phase = 'scrape'; sim.dirty = true; sim.splashes = []; sim.bury(); paint.setEra(); note(null); me.z = -C.deep(d) + 1.3; me.x = 0.2; if (k) arrive(); } };
 }

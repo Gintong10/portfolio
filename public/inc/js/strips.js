@@ -4,6 +4,10 @@ const C = globalThis.Coats, T = THREE, { W, H } = C, N = 15, COLS = 6, ROWS = 34
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }, jag = (a, s) => Math.sin(a * 0.37 + s) * 1.8 + Math.sin(a * 0.91 + s * 3) * 1.5; // torn, not cut
 const A = new T.Vector3(), B = new T.Vector3(), D = new T.Vector3(), E = new T.Vector3(), CREAM = new T.Color(1, 0.93, 0.82);
 
+const LINE = COLS + ROWS * 2, INK = [0.07, 0.035, 0.02], PALE = [1, 1, 1], CALM = new T.Color('#fff8e6'), KEEN = new T.Color('#ffd84a'), TEAR = 230;
+// A mesh for lines that change all the time. Every piece is drawn twice: dark and wide, then pale and narrow, so it shows on any colour of paint.
+const lines = (pieces, extra) => { const g = new T.BufferGeometry(), n = pieces * 8, c = new Float32Array(n * 3), idx = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(n * 3), 3)); for (let k = 0; k < n; k++) c.set(k < n / 2 ? INK : PALE, k * 3); g.setAttribute('color', new T.BufferAttribute(c, 3)); for (let k = 0; k < pieces * 2; k++) { const a = k * 4; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } g.setIndex(idx); const m = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, side: T.DoubleSide, depthWrite: false, toneMapped: false, fog: false, ...extra })); m.frustumCulled = false; return m; };
+
 class Strip {
   constructor(s, scene, paint, sim) {
     Object.assign(this, { s, scene, paint, sim, t: Math.random() * 9, on: true, down: 0, near: 0, looks: 0, slip: 0 });
@@ -14,6 +18,7 @@ class Strip {
     mesh(C.std('#ffffff', 0.55, { map: this.tex, side: T.FrontSide })); this.under = mesh(C.std('#f3e9d6', 0.95, { side: T.BackSide })); this.under.castShadow = false;
     const cg = this.crackGeo = new T.BufferGeometry(); cg.setAttribute('position', new T.BufferAttribute(new Float32Array(CRACK * 4 * 3), 3)); const ci = []; for (const o of [0, CRACK * 2]) for (let i = 0; i < CRACK - 1; i++) { const a = o + i * 2; ci.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } cg.setIndex(ci);
     this.cracks = new T.Mesh(cg, new T.MeshBasicMaterial({ color: '#170d07', transparent: true, opacity: 0.82, side: T.DoubleSide, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); this.cracks.frustumCulled = false; this.cracks.visible = false; this.group.add(this.cracks);
+    this.rim = lines(LINE); this.rim.renderOrder = 2; this.rest = lines(TEAR, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); this.rest.visible = false; this.rest.renderOrder = 1; this.shown = 0; this.march = 0; this.group.add(this.rim, this.rest);
     scene.add(this.group); this.wear(); this.place(); this.p.forEach((v, i) => { v.copy(this.foot).addScaledVector(this.along, -i * this.seg); v.z += 0.02 * i; this.q[i].copy(v); });
   }
 
@@ -70,18 +75,54 @@ class Strip {
     for (const side of [-1, 1]) for (let i = 0; i < CRACK; i++) { const v = i / (CRACK - 1), a = s.at - 3 + far * v, w = C.stripWide(s, a) * side + jag(a * 1.7, s.seed + side) * 1.1 * side, thick = 1.15 * (1 - v) + 0.12; for (const e of [-1, 1]) { const o = w + e * thick, x = s.x0 + s.ux * a - s.uy * o, y = s.y0 + s.uy * a + s.ux * o; pos.setXYZ(k++, x * C.cell - C.wide / 2, C.tall - y * C.cell, -C.deep(sim.depthAt(x, y)) + 0.004); } }
     pos.needsUpdate = true;
   }
-  drop() { this.scene.remove(this.group); this.geo.dispose(); this.crackGeo.dispose(); this.tex.dispose(); this.group.traverse(o => o.material?.dispose()); }
+  // The edge of the paper, drawn as a line that is about as thick on the screen wherever you stand. lit: 0 to 1, brighter and thicker when you can take hold of it.
+  edge(eye, lit) {
+    const src = this.geo.attributes.position, out = this.rim.geometry.attributes.position, W1 = COLS + 1, spot = k => (k <= ROWS ? k * W1 : k <= ROWS + COLS ? ROWS * W1 + k - ROWS : (LINE - k) * W1 + COLS); this.rim.material.color.lerpColors(CALM, KEEN, lit); let old = null;
+    for (let k = 0; k <= LINE; k++) { A.fromBufferAttribute(src, spot(k)); B.fromBufferAttribute(src, spot(Math.min(LINE, k + 1))).sub(D.fromBufferAttribute(src, spot(Math.max(0, k - 1)))); D.copy(eye).sub(A); const far = D.length(); E.crossVectors(B, D).normalize(); if (old && E.dot(old) < 0) E.negate(); (old ??= new T.Vector3()).copy(E); D.multiplyScalar(1 / far);
+      for (const [layer, w, up] of [[0, 0.0052, 0.003], [1, 0.0026, 0.005]]) { const o = far * w * (1 + lit * 0.5), x = A.x + D.x * up, y = A.y + D.y * up, z = A.z + D.z * up; for (const side of [0, 1]) { const q = side ? o : -o, base = layer * LINE * 4; if (k < LINE) out.setXYZ(base + k * 4 + side, x + E.x * q, y + E.y * q, z + E.z * q); if (k) out.setXYZ(base + (k - 1) * 4 + 2 + side, x + E.x * q, y + E.y * q, z + E.z * q); } } }
+    out.needsUpdate = true;
+  }
+  // What is still stuck, as dashes on the wall. They run the way it wants to be pulled.
+  dashes(dt, on, held) {
+    this.shown += ((on ? 1 : 0) - this.shown) * Math.min(1, dt * 10); const see = this.rest.visible = this.on && this.shown > 0.02; if (!see) return; const { s, sim } = this, out = this.rest.geometry.attributes.position, step = 4, a0 = s.at + 3; this.march = (this.march + dt * (held ? 70 : 34)) % 20; this.rest.material.opacity = this.shown; this.rest.material.color.copy(KEEN); let n = 0;
+    const put = (at, a, o, t) => { for (const e of [0, 1]) { const w = o + (e ? t : -t), x = clamp(s.x0 + s.ux * a - s.uy * w, 0, W - 1), y = clamp(s.y0 + s.uy * a + s.ux * w, 0, H - 1); out.setXYZ(at + e, x * C.cell - C.wide / 2, C.tall - y * C.cell, -C.deep(sim.depthAt(x, y)) + 0.006); } };
+    for (const side of [-1, 1]) for (let a = a0; a < s.len && n < TEAR; a += step) { if ((a - this.march + 400) % 20 > 11) continue; const b = Math.min(s.len, a + step), p = C.stripWide(s, a) * side, q = C.stripWide(s, b) * side; for (const [layer, t] of [[0, 2.5], [1, 1.25]]) { const base = (layer * TEAR + n) * 4; put(base, a, p, t); put(base + 2, b, q, t); } n++; }
+    for (let k = n; k < (this.had ?? TEAR); k++) for (const layer of [0, 1]) for (let e = 0; e < 4; e++) out.setXYZ((layer * TEAR + k) * 4 + e, 0, -9, 0); this.had = n; out.needsUpdate = true;
+  }
+  drop() { this.scene.remove(this.group); this.geo.dispose(); this.crackGeo.dispose(); this.rim.geometry.dispose(); this.rest.geometry.dispose(); this.tex.dispose(); this.group.traverse(o => o.material?.dispose()); }
+}
+
+// The little hand. Open: this can be held. Shut: pull it this way.
+const palm = shut => C.picture(192, 192, g => {
+  g.scale(1.5, 1.5); g.lineCap = g.lineJoin = 'round'; const fingers = shut ? [[46, 61, 46, 74], [59, 56, 59, 72], [72, 56, 72, 72], [85, 62, 85, 74]] : [[47, 68, 38, 33], [60, 64, 57, 22], [73, 65, 77, 24], [85, 72, 96, 40]], thumb = shut ? [38, 82, 62, 85] : [46, 90, 21, 69], body = shut ? [[44, 70], [87, 70], [83, 103], [51, 103]] : [[47, 72], [85, 74], [80, 106], [54, 106]];
+  for (const [ink, more] of [['#1d120b', 11], ['#fffaf0', 0]]) { g.strokeStyle = g.fillStyle = ink; g.lineWidth = 15 + more; for (const [a, b, c, d] of fingers) { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } g.beginPath(); body.forEach(p => g.lineTo(...p)); g.closePath(); g.fill(); g.stroke(); if (!shut) { g.beginPath(); g.moveTo(thumb[0], thumb[1]); g.lineTo(thumb[2], thumb[3]); g.stroke(); } }
+  g.strokeStyle = '#1d120b'; g.lineWidth = 3.4; if (shut) { for (const x of [52.5, 65.5, 78.5]) { g.beginPath(); g.moveTo(x, 54); g.lineTo(x, 75); g.stroke(); } for (const [ink, w] of [['#1d120b', 21], ['#fffaf0', 14]]) { g.strokeStyle = ink; g.lineWidth = w; g.beginPath(); g.moveTo(thumb[0], thumb[1]); g.lineTo(thumb[2], thumb[3]); g.stroke(); } }
+});
+class Guide {
+  constructor(scene) {
+    const look = { transparent: true, opacity: 0, depthTest: false, depthWrite: false, toneMapped: false, fog: false }; this.maps = [palm(false), palm(true)]; this.hand = new T.Sprite(new T.SpriteMaterial({ map: this.maps[0], ...look })); this.hand.renderOrder = 12; this.t = 0; this.shown = 0; this.lost = 9; this.p = new T.Vector3();
+    this.tail = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ side: T.DoubleSide, ...look, map: C.picture(256, 64, (g, w, h) => { const k = g.createLinearGradient(0, 0, w, 0); k.addColorStop(0, 'rgba(255,250,240,0)'); k.addColorStop(1, 'rgba(255,250,240,.95)'); g.fillStyle = k; g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, 6); g.lineTo(w, h - 6); g.closePath(); g.fill(); }) })); this.tail.renderOrder = 11; this.hand.visible = this.tail.visible = false; scene.add(this.hand, this.tail);
+  }
+  // hover: a strip you could take hold of. grab: the one you have hold of. used: how many have come off already. It goes away while you pull the right way, and comes back when you are stuck.
+  update(dt, strip, grab, eye, used) {
+    const s = strip?.s; if (s !== this.s) { this.s = s ?? this.s; if (s) { this.t = 0; this.lost = 9; } } if (!!grab !== this.held) { this.held = !!grab; this.t = 0; this.lost = used < 3 ? 9 : 0; } const now = this.s, going = grab && C.going(grab); if (grab) { this.lost = going || grab.strain > this.best + 0.02 ? 0 : this.lost + dt; if (going || !this.lost) this.best = grab.strain; } else this.best = 0;
+    const want = s && !going && (!grab || this.lost > (used < 3 ? 0.25 : 0.9)) ? 1 : 0; this.shown += (want - this.shown) * Math.min(1, dt * (want ? 12 : 18)); this.hand.visible = this.shown > 0.02; this.tail.visible = false; if (!this.hand.visible || !now) return;
+    this.t += dt; const u = this.t / (grab ? 1.05 : 1.7) % 1, ease = smooth(grab ? 0.1 : 0.42, grab ? 0.72 : 0.8, u), shut = grab || u > 0.32, fade = grab ? smooth(0, 0.08, u) * (1 - smooth(0.8, 1, u)) : 1 - smooth(0.86, 1, u) + smooth(0.06, 0, u) * 0, long = (grab ? 150 : 95) * Math.min(1, (now.len - now.at) / 150 + 0.45), a0 = now.at - (grab ? 0 : 16), a = a0 + long * ease;
+    const at = (k, v) => v.set((now.x0 + now.ux * k) * C.cell - C.wide / 2, C.tall - (now.y0 + now.uy * k) * C.cell, this.z); this.z = (strip ?? this).foot?.z ?? this.z ?? 0; this.z += 0.03; at(a, this.p); const far = this.p.distanceTo(eye), size = far * 0.17 * (shut && !grab && u < 0.42 ? 0.92 : 1); this.hand.position.copy(this.p); this.hand.scale.setScalar(size); this.hand.material.map = this.maps[shut ? 1 : 0]; this.hand.material.rotation = (now.ux > 0 ? -1 : 1) * 0.22 * ease * Math.abs(now.ux); this.hand.material.opacity = this.shown * fade;
+    if (ease > 0.03) { const w = long * ease * C.cell; this.tail.visible = true; at((a0 + a) / 2, this.tail.position); this.tail.rotation.set(0, 0, Math.atan2(-now.uy, now.ux)); this.tail.scale.set(w, far * 0.062, 1); this.tail.material.opacity = this.shown * fade * 0.75; }
+  }
 }
 
 C.Strips = class Strips {
-  constructor(scene, paint, sim, fx) { Object.assign(this, { scene, paint, sim, fx, live: new Map(), loose: [] }); }
+  constructor(scene, paint, sim, fx) { Object.assign(this, { scene, paint, sim, fx, live: new Map(), loose: [], guide: new Guide(scene) }); }
   clear() { for (const m of [...this.live.values(), ...this.loose]) m.drop(); this.live.clear(); this.loose = []; }
   end(s) { return this.live.get(s)?.end ?? null; }
   edges(s, a) { const w = C.stripWide(s, a); return [-1, 1].map(k => [s.x0 + s.ux * a - s.uy * w * k, s.y0 + s.uy * a + s.ux * w * k]); } // both torn edges, in cells
-  update(dt, hover, grab, hand, tension, thud) {
-    for (const s of this.sim.spots) { if (s.kind !== 'corner') continue; let m = this.live.get(s); if (!m) this.live.set(s, m = new Strip(s, this.scene, this.paint, this.sim)); if (m.looks !== s.looks) m.wear(); m.near += ((hover === s ? 1 : 0) - m.near) * Math.min(1, dt * 12); m.move(dt, grab === s ? hand : null, grab === s ? tension : 0); }
-    for (const [s, m] of this.live) if (!this.sim.spots.includes(s)) { this.live.delete(s); m.on = false; m.hold = s.held ? 0.32 : 0; this.loose.push(m); if (s.held) m.p.forEach((v, i) => m.q[i].copy(v).sub(A.copy(hand ?? v).sub(m.p[0]).normalize().multiplyScalar(0.034 * (1 - i / N))).add(B.set(0, -0.006 * Math.random(), 0))); } // the far end whips back at you
-    for (const m of this.loose) { const was = m.down; m.hold -= dt; m.move(dt, m.hold > 0 ? hand : null, 0); if (!was && m.down) { thud(); this.fx.flakes(clamp((m.p[7].x + C.wide / 2) / C.cell, 2, W - 2), H - 14, 26, 60, m.rgb, 1.7, 0.6); }
+  update(dt, hover, grab, hand, tension, thud, eye) {
+    const mine = grab ?? (hover?.kind === 'corner' ? hover : null);
+    for (const s of this.sim.spots) { if (s.kind !== 'corner') continue; let m = this.live.get(s); if (!m) this.live.set(s, m = new Strip(s, this.scene, this.paint, this.sim)); if (m.looks !== s.looks) m.wear(); m.near += ((hover === s ? 1 : 0) - m.near) * Math.min(1, dt * 12); m.move(dt, grab === s ? hand : null, grab === s ? tension : 0); m.edge(eye, grab === s ? 1 : m.near); m.dashes(dt, mine === s && !C.going(s), grab === s); }
+    this.guide.update(dt, mine && this.live.get(mine), grab, eye, this.sim.stats.rips); for (const [s, m] of this.live) if (!this.sim.spots.includes(s)) { this.live.delete(s); m.on = false; m.hold = s.held ? 0.32 : 0; this.loose.push(m); if (s.held) m.p.forEach((v, i) => m.q[i].copy(v).sub(A.copy(hand ?? v).sub(m.p[0]).normalize().multiplyScalar(0.034 * (1 - i / N))).add(B.set(0, -0.006 * Math.random(), 0))); } // the far end whips back at you
+    for (const m of this.loose) { const was = m.down; m.hold -= dt; m.move(dt, m.hold > 0 ? hand : null, 0); m.edge(eye, 0); m.dashes(dt, false); if (!was && m.down) { thud(); this.fx.flakes(clamp((m.p[7].x + C.wide / 2) / C.cell, 2, W - 2), H - 14, 26, 60, m.rgb, 1.7, 0.6); }
       if (m.down > 2.6) { m.gone = true; m.drop(); for (const i of [2, 6, 10, 13]) this.fx.puff(m.p[i], 11, m.rgb); } }
     this.loose = this.loose.filter(m => !m.gone); while (this.loose.length > 4) this.loose.shift().drop();
   }

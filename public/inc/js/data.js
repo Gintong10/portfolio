@@ -88,34 +88,36 @@ C.NOTES = [
 ];
 
 // The ladder, from comically bad to comically good, and back. Each one is about 2.4 times the one before, and you can see it.
-// half: half blade width in cells. reach: metres. swing: how far it sweeps by itself, in cells. teeth: scratches separate lines, minus the missing one. gap: how much it cuts between them.
+// half: half blade width in cells. reach: metres. swing: how far it sweeps by itself, in cells. quick: how fast it swings and follows you. Every tool is quicker than the one before. It does not change how much comes off, only how it feels: see sweep in sim.js.
+// beat: seconds between two hits, for the ones that hit. teeth: scratches separate lines, minus the missing one. gap: how much it cuts between them.
 C.TOOLS = [
-  { id: 'needle',  name: 'Needle',        half: 1.5, power: 1.15, swing: 20, reach: 1.84 },
-  { id: 'pick',    name: 'Toothpick',     half: 3,   power: 1.3,  swing: 26, reach: 1.84, blurb: 'Mint. Unused, mostly' },
-  { id: 'fork',    name: 'Plastic fork',  half: 9,   power: 1.25, swing: 34, reach: 1.95, blurb: 'One tine is missing', teeth: 4, missing: 1, gap: 0.15 },
-  { id: 'hand',    name: 'Hand',          half: 13,  power: 1.9,  swing: 50, reach: 1.95, blurb: 'From the salon behind the wall', teeth: 4, gap: 0.35 },
-  { id: 'card',    name: 'Credit card',   half: 17,  power: 2.6,  swing: 56, reach: 1.95, blurb: 'Declined everywhere else' },
-  { id: 'chisel',  name: 'Chisel',        half: 20,  power: 5.2,  swing: 60, reach: 2.07, blurb: 'It was in the butter dish' },
-  { id: 'grater',  name: 'Cheese grater', half: 26,  power: 11.5, swing: 60, reach: 2.07, blurb: 'Tastes like 1994 now', teeth: 9, gap: 0.6 },
-  { id: 'shovel',  name: 'Snow shovel',   half: 38,  power: 17.5, swing: 66, reach: 2.3, blurb: 'Somebody was expecting snow' },
-  { id: 'brush',   name: 'Electric toothbrush', half: 34, power: 37, swing: 22, reach: 2.3, blurb: 'Nine out of ten walls agree', round: true, powered: true },
-  { id: 'heat',    name: 'Heat gun',      half: 38,  power: 75,   swing: 18, reach: 2.42, blurb: 'It bubbles, then it lets go', round: true, powered: true },
-  { id: 'sander',  name: 'Belt sander',   half: 44,  power: 156,  swing: 24, reach: 2.3, blurb: 'Loud enough to stop thinking', powered: true },
-  { id: 'chainsaw', name: 'Chainsaw',     half: 38,  power: 365,  swing: 20, reach: 2.42, blurb: 'The manual just says no', powered: true },
-  { id: 'goose',   name: 'Goose',         half: 48,  power: 757,  swing: 30, reach: 2.64, blurb: 'It was already angry', powered: true, beat: 0.23 },
-  { id: 'blaster', name: 'Sandblaster',   half: 38,  power: 2230, swing: 12, reach: 3.22, blurb: 'Not rated for indoor use', round: true, powered: true },
-  { id: 'mower',   name: 'Lawn mower',    half: 46,  power: 5400, swing: 24, reach: 2.76, blurb: 'Walls are just tall lawns', powered: true },
-  { id: 'hammer',  name: 'Jackhammer',    half: 54,  power: 8600, swing: 7,  reach: 2.76, blurb: 'The neighbours have moved out', powered: true, beat: 0.125 },
-  { id: 'digger',  name: 'Excavator',     half: 74,  power: 16000, swing: 10, reach: 3.33, blurb: 'Street parking only', powered: true, beat: 0.92 },
-  { id: 'ball',    name: 'Wrecking ball', half: 84, power: 35000, swing: 12, reach: 3.45, blurb: 'Handheld, technically', round: true, powered: true, beat: 1.1 },
-  { id: 'rex',     name: 'T. rex',        half: 88, power: 78000, swing: 14, reach: 3.56, blurb: 'Borrowed from further down', powered: true, beat: 0.7 },
-  { id: 'borer',   name: 'Tunnel borer',  half: 94, power: 172000, swing: 5, reach: 3.68, blurb: 'Technically still a scraper', round: true, powered: true },
-  { id: 'train',   name: 'Steam train',   half: 102, power: 382000, swing: 6, reach: 4.14, blurb: 'Only four minutes late', round: true, powered: true, beat: 0.56 },
-  { id: 'sun',     name: 'Small sun',     half: 108, power: 830000, swing: 4, reach: 4.37, blurb: 'Wear a hat. Wear several hats', round: true, powered: true },
-  { id: 'hole',    name: 'Black hole',    half: 116, power: 1.8e6, swing: 3, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
-  { id: 'dog',     name: 'The dog',       half: 150, power: 6e6,  swing: 6, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true, beat: 0.62 }, // he eats straight off the wall, so nothing has to be carried any more
+  { id: 'needle',  name: 'Needle',        half: 1.5, power: 1.15, swing: 20, quick: 1.2, reach: 1.84 },
+  { id: 'pick',    name: 'Toothpick',     half: 3,   power: 1.3,  swing: 26, quick: 1.35, reach: 1.84, blurb: 'Mint. Unused, mostly' },
+  { id: 'fork',    name: 'Plastic fork',  half: 9,   power: 1.25, swing: 34, quick: 1.5, reach: 1.95, blurb: 'One tine is missing', teeth: 4, missing: 1, gap: 0.15 },
+  { id: 'hand',    name: 'Hand',          half: 13,  power: 1.9,  swing: 50, quick: 1.75, reach: 1.95, blurb: 'From the salon behind the wall', teeth: 4, gap: 0.35 },
+  { id: 'card',    name: 'Credit card',   half: 17,  power: 2.6,  swing: 56, quick: 1.95, reach: 1.95, blurb: 'Declined everywhere else' },
+  { id: 'chisel',  name: 'Chisel',        half: 20,  power: 5.2,  swing: 60, quick: 2.1, reach: 2.07, blurb: 'It was in the butter dish' },
+  { id: 'grater',  name: 'Cheese grater', half: 26,  power: 11.5, swing: 60, quick: 2.25, reach: 2.07, blurb: 'Tastes like 1994 now', teeth: 9, gap: 0.6 },
+  { id: 'shovel',  name: 'Snow shovel',   half: 38,  power: 17.5, swing: 66, quick: 2.4, reach: 2.3, blurb: 'Somebody was expecting snow' },
+  { id: 'brush',   name: 'Electric toothbrush', half: 34, power: 37, swing: 22, quick: 2.55, reach: 2.3, blurb: 'Nine out of ten walls agree', round: true, powered: true },
+  { id: 'heat',    name: 'Heat gun',      half: 38,  power: 75,   swing: 18, quick: 2.65, reach: 2.42, blurb: 'It bubbles, then it lets go', round: true, powered: true },
+  { id: 'sander',  name: 'Belt sander',   half: 44,  power: 156,  swing: 24, quick: 2.75, reach: 2.3, blurb: 'Loud enough to stop thinking', powered: true },
+  { id: 'chainsaw', name: 'Chainsaw',     half: 38,  power: 365,  swing: 20, quick: 2.85, reach: 2.42, blurb: 'The manual just says no', powered: true },
+  { id: 'goose',   name: 'Goose',         half: 48,  power: 757,  swing: 30, quick: 2.95, reach: 2.64, blurb: 'It was already angry', powered: true, beat: 0.19 },
+  { id: 'blaster', name: 'Sandblaster',   half: 38,  power: 2230, swing: 12, quick: 3.05, reach: 3.22, blurb: 'Not rated for indoor use', round: true, powered: true },
+  { id: 'mower',   name: 'Lawn mower',    half: 46,  power: 5400, swing: 24, quick: 3.15, reach: 2.76, blurb: 'Walls are just tall lawns', powered: true },
+  { id: 'hammer',  name: 'Jackhammer',    half: 54,  power: 8600, swing: 7, quick: 3.25, reach: 2.76, blurb: 'The neighbours have moved out', powered: true, beat: 0.105 },
+  { id: 'digger',  name: 'Excavator',     half: 74,  power: 16000, swing: 10, quick: 3.35, reach: 3.33, blurb: 'Street parking only', powered: true, beat: 0.74 },
+  { id: 'ball',    name: 'Wrecking ball', half: 84, power: 35000, swing: 12, quick: 3.45, reach: 3.45, blurb: 'Handheld, technically', round: true, powered: true, beat: 0.78 },
+  { id: 'rex',     name: 'T. rex',        half: 88, power: 78000, swing: 14, quick: 3.55, reach: 3.56, blurb: 'Borrowed from further down', powered: true, beat: 0.54 },
+  { id: 'borer',   name: 'Tunnel borer',  half: 94, power: 172000, swing: 5, quick: 3.65, reach: 3.68, blurb: 'Technically still a scraper', round: true, powered: true },
+  { id: 'train',   name: 'Steam train',   half: 102, power: 382000, swing: 6, quick: 3.75, reach: 4.14, blurb: 'Only four minutes late', round: true, powered: true, beat: 0.44 },
+  { id: 'sun',     name: 'Small sun',     half: 108, power: 830000, swing: 4, quick: 3.85, reach: 4.37, blurb: 'Wear a hat. Wear several hats', round: true, powered: true },
+  { id: 'hole',    name: 'Black hole',    half: 116, power: 1.8e6, swing: 3, quick: 3.95, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
+  { id: 'dog',     name: 'The dog',       half: 150, power: 6e6,  swing: 6, quick: 4.1, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true, beat: 0.46 }, // he eats straight off the wall, so nothing has to be carried any more
 ];
 const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 5500, 14000, 28000, 38000, 85000, 150000, 270000, 600000, 1400000, 4500000, 14e6, 38e6, 95e6, 190e6, 480e6, 1.2e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
+C.SHOVEL = C.TOOLS.findIndex(t => t.id === 'shovel');
 const strength = t => t.half * t.power * (t.teeth ? 0.56 + 0.44 * t.gap : 1);
 C.needles = i => strength(C.TOOLS[i]) / strength(C.TOOLS[0]);
 
@@ -172,6 +174,7 @@ C.UPGRADES = [
   { id: 'swing',  name: 'Coffee',         base: 3,     grow: 7, last: 1e9,    max: 8,  colour: '#7a5230', label: 'Speed', at: faster, show: E(0), say: ['Decaf', 'Small', 'Regular', 'Large', 'Bucket', 'Intravenous', 'You can see sounds', 'You are the coffee'] },
   { id: 'brittle',name: 'Brittle paint',  base: 320,   grow: 6, last: 2e9,    max: 6,  colour: '#7a4fa3', label: 'Chance a chunk cracks off', at: l => pct(l * R.brittle), show: E(280), say: ['Insulted the paint', 'Told it about 2008', 'Read it the lease', 'Ignored its texts'] },
   { id: 'crew',   name: 'Scraper bot',    base: 1200,  grow: 4.6, last: 1.5e9,  max: 8,  colour: '#3f6fb5', label: 'Bots on the wall', at: l => `${l}`, show: E(1000), say: ['It thinks it is a car', 'They race when you look away', 'They have a union now', 'The union has demands'] },
+  { id: 'meter',  name: 'Flake counter',  base: 1200,  grow: 1, last: 1200, max: 1, colour: '#1f7f8c', label: 'Flakes per second', at: l => (l ? 'a number' : 'a feeling'), show: s => s.owned >= C.SHOVEL - 1 || s.levels.meter > 0, say: ['Dale used to do this. Did he'] }, // the shovel is next on the board when this turns up
   { id: 'strip',  name: 'Paint stripper', base: 3800,  grow: 6.5, last: 4e8,  max: 6,  colour: '#e8648f', label: () => `${C.key?.('throw') ?? 'F'} throws it. Passes melted`, at: l => (l ? `${4 + l * R.splash}` : '0'), show: E(3200), say: ['Smells pink', 'Not that kind of stripper', 'Hot sauce, it turns out', 'Label just says no'] },
   { id: 'hose',   name: 'Vacuum hose',    base: 6500,  grow: 9, last: 6e8,    max: 5,  colour: '#49b0a8', label: 'Goes straight to the dog', at: l => pct(l * R.hose), show: E(5500), say: ['He sleeps with it in', 'He thinks it is a snake', 'They are engaged', 'They are on a break', 'Never walk to him again'] },
   { id: 'dale',   name: 'Dale',           base: 9000,  grow: 3, last: 1e8,    max: 8,  colour: '#b8913d', label: 'Work done', at: () => '0', show: E(7200), say: ['Starts Monday', 'Which Monday, he will not say', 'On his break', 'Back in 5 minutes', 'In a meeting', 'Out of office', 'Cannot be reached', 'We did it, Dale'] },

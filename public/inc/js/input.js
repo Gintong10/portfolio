@@ -12,7 +12,7 @@ C.Input = class Input {
   poll(dt, playing) { // press(name) and lift(name) for buttons, nav(x, y) in the menu
     let p = null; for (const q of navigator.getGamepads?.() ?? []) if (q?.connected && q.axes.length >= 4 && q.buttons.length >= 10) { p = q; break; } this.now = p; if (!p) { this.run = false; return; }
     const on = p.buttons.map(b => b.pressed || b.value > 0.45), ax = [0, 1, 2, 3].map(i => dead(p.axes[i] ?? 0)); if (on.some(Boolean) || ax.some(Boolean)) this.pad = true;
-    const lx = Math.max(-1, Math.min(1, ax[0] + (playing ? (on[15] ? 1 : 0) - (on[14] ? 1 : 0) : 0))), ly = Math.max(-1, Math.min(1, ax[1] + (playing ? (on[13] ? 1 : 0) - (on[12] ? 1 : 0) : 0))); this.move = [lx, ly]; this.turn = [ax[2] * Math.abs(ax[2]) ** 0.7, ax[3] * Math.abs(ax[3]) ** 0.7]; this.run = on[4] || on[10];
+    const lx = Math.max(-1, Math.min(1, ax[0])), ly = Math.max(-1, Math.min(1, ax[1])); this.move = [lx, ly]; this.turn = [ax[2] * Math.abs(ax[2]) ** 0.7, ax[3] * Math.abs(ax[3]) ** 0.7]; this.run = on[4] || on[10];
     if (this.was.length !== on.length) this.was = on.map(() => true); // buttons already down when we first look do not count
     on.forEach((d, i) => { if (d && !this.was[i]) this.onPress?.(i); if (!d && this.was[i]) this.onLift?.(i); }); this.was = on;
     if (playing) { this.held = null; return; } const x = (on[15] || ax[0] > 0.5 ? 1 : 0) - (on[14] || ax[0] < -0.5 ? 1 : 0), y = (on[13] || ax[1] > 0.5 ? 1 : 0) - (on[12] || ax[1] < -0.5 ? 1 : 0), k = `${x},${y}`;

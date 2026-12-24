@@ -1,6 +1,7 @@
 // Loose things: flakes, thrown cans, bubbles.
 {
-const C = globalThis.Coats, T = THREE, { W, H, WIDE, ROOM } = C, MAX = 4200, LUMPS = 64, SPARKS = 220, FLOOD = 1600, rand = (a, b) => a + Math.random() * (b - a);
+const C = globalThis.Coats, T = THREE, { W, H, WIDE, ROOM } = C, MAX = 4200, LUMPS = 64, SPARKS = 220, STREAK = 30, LINGER = 0.1, // LINGER: how long the streak stays, in seconds
+  FLOOD = 1600, rand = (a, b) => a + Math.random() * (b - a);
 C.Fx = class Fx {
   constructor(scene, paint, sim) {
     Object.assign(this, { scene, paint, sim, cans: [], money: [], jet: [], next: 0, live: new Set() });
@@ -16,6 +17,8 @@ C.Fx = class Fx {
     this.sparks = new T.InstancedMesh(new T.BoxGeometry(0.0045, 0.0045, 0.06), new T.MeshBasicMaterial({ toneMapped: false }), SPARKS); this.sparks.frustumCulled = false; for (let i = 0; i < SPARKS; i++) { this.sparks.setMatrixAt(i, zero); this.sparks.setColorAt(i, white); } this.sparks.visible = false; scene.add(this.sparks); this.lit = Array.from({ length: SPARKS }, () => ({ t: 1, l: 0, p: new T.Vector3(), v: new T.Vector3() })); this.nextSpark = 0;
     const soft = C.picture(64, 64, (g, w) => { const q = g.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,.55)'); q.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = q; g.fillRect(0, 0, w, w); });
     this.dust = Array.from({ length: 30 }, () => { const m = new T.Sprite(new T.SpriteMaterial({ map: soft, transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); return { m, t: 1, l: 1, r: 0.1, v: new T.Vector3() }; }); this.nextDust = 0;
+    // The streak behind a tool you swing: five lines across, bright at the corners of the blade, and STREAK places along.
+    { const g = new T.BufferGeometry(), idx = []; g.setAttribute('position', new T.BufferAttribute(new Float32Array(STREAK * 15), 3)); g.setAttribute('color', new T.BufferAttribute(new Float32Array(STREAK * 20), 4)); for (let i = 0; i < STREAK - 1; i++) for (let j = 0; j < 4; j++) { const a = i * 5 + j; idx.push(a, a + 5, a + 1, a + 1, a + 5, a + 6); } g.setIndex(idx); this.streak = new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: T.DoubleSide, toneMapped: false })); this.streak.frustumCulled = false; this.streak.visible = false; this.path = []; scene.add(this.streak); }
     this.glow = new T.Sprite(new T.SpriteMaterial({ map: soft, transparent: true, opacity: 0, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false })); this.glow.visible = false; scene.add(this.glow); this.hot = 0;
   }
   // n lumps from around a place on the wall. size and thick in metres. push: how hard they are thrown.
@@ -26,6 +29,12 @@ C.Fx = class Fx {
   }
   puffs(cx, cy, n, spread, size, colour, push = 1, thick = 0.4) { for (let i = 0; i < n; i++) { const b = this.dust[this.nextDust++ % this.dust.length], a = rand(0, 6.283), r = Math.sqrt(Math.random()) * spread, l = 0.5 + rand(0, 0.12); this.paint.world(Math.max(1, Math.min(W - 1, cx + Math.cos(a) * r)), Math.max(1, Math.min(H - 1, cy + Math.sin(a) * r)), b.m.position); b.m.position.z += 0.05; b.v.set(Math.cos(a) * push * rand(0.3, 1), -Math.sin(a) * push * rand(0.2, 0.8) + 0.12, push * rand(0.4, 1.3)); Object.assign(b, { t: 0, l: rand(0.5, 1.2), r: size * rand(0.7, 1.2), o: thick }); b.m.material.color.setRGB(...colour.map(v => (v / 255 * 0.55 + 0.4) * l * 1.5 * (this.dim ?? 1)), T.SRGBColorSpace); b.m.material.rotation = a; b.m.visible = true; } }
   spray(cx, cy, n, spread, push = 1, cold = false) { const c = new T.Color(); n = Math.floor(n * Math.min(1.5, this.many) + Math.random()); if (!n) return; this.sparks.visible = true; for (let i = 0; i < n; i++) { const k = this.nextSpark++ % SPARKS, b = this.lit[k], a = rand(0, 6.283); this.paint.world(Math.max(1, Math.min(W - 1, cx + Math.cos(a) * spread * Math.random())), Math.max(1, Math.min(H - 1, cy + Math.sin(a) * spread * Math.random())), b.p); b.p.z += 0.02; b.v.set(Math.cos(a) * rand(0.6, 3) * push, Math.sin(a) * rand(0.6, 2.4) * push + 0.8, rand(0.8, 3.4) * push); b.t = 0; b.l = rand(0.16, 0.5); this.sparks.setColorAt(k, cold ? c.setHSL(rand(0.52, 0.62), 0.9, rand(0.7, 0.95)) : c.setHSL(rand(0.05, 0.14), 1, rand(0.5, 0.8))); } this.sparks.instanceColor.needsUpdate = true; }
+  swish(p, half, colour) { if (this.tint !== colour) this.streak.material.color.set(this.tint = colour); this.path.push({ p, half, t: 0 }); if (this.path.length > STREAK) this.path.shift(); } // the tool went past here
+  trail(dt) {
+    const all = this.path; for (const q of all) q.t += dt; while (all.length && all[0].t > LINGER) all.shift(); if (!(this.streak.visible = all.length > 2)) return; const pos = this.streak.geometry.attributes.position, col = this.streak.geometry.attributes.color, side = this.ahead ??= new T.Vector3();
+    for (let i = 0; i < STREAK; i++) { const k = Math.min(all.length - 1, i), q = all[k], a = all[Math.max(0, k - 1)].p, b = all[Math.min(all.length - 1, k + 1)].p, dx = b.x - a.x, dy = b.y - a.y, l = Math.hypot(dx, dy); if (l > 1e-5) side.set(-dy / l, dx / l, 0); const fade = i < all.length ? (1 - q.t / LINGER) * Math.min(1, l / 0.03) : 0; for (let j = 0; j < 5; j++) { const o = [-1, -0.8, 0, 0.8, 1][j] * q.half; pos.setXYZ(i * 5 + j, q.p.x + side.x * o, q.p.y + side.y * o, q.p.z + 0.02); col.setXYZW(i * 5 + j, 1, 1, 1, fade * [0.75, 0.5, 0.36, 0.5, 0.75][j]); } }
+    pos.needsUpdate = col.needsUpdate = true;
+  }
   shine(p, size, colour, k) { this.glow.position.copy(p); this.glow.scale.setScalar(size); this.glow.material.color.set(colour); this.hot = Math.max(this.hot, k); }
   debris(dt, hooks) {
     const { o } = this, eye = hooks.eye; let loud = 0;
@@ -41,15 +50,16 @@ C.Fx = class Fx {
     for (const b of this.dust) { if (!b.m.visible) continue; b.t += dt; const u = b.t / b.l; if (u >= 1) { b.m.visible = false; continue; } b.v.multiplyScalar(1 - 2.6 * dt); b.m.position.addScaledVector(b.v, dt); const near = eye ? Math.max(0, Math.min(1, (b.m.position.distanceTo(eye) - 0.25) / 0.7)) : 1; b.m.scale.setScalar(b.r * (0.7 + 1.9 * Math.sqrt(u))); b.m.material.opacity = b.o * Math.min(1, u * 9) * (1 - u) ** 1.4 * near; }
     this.hot = Math.max(0, this.hot - dt * 5); this.glow.visible = this.hot > 0.01; this.glow.material.opacity = this.hot * rand(0.85, 1);
   }
-  clear() { const z = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MAX; i++) this.mesh.setMatrixAt(i, z); this.mesh.instanceMatrix.needsUpdate = true; this.live.clear(); for (const s of [...this.money, ...this.jet]) this.scene.remove(s.m); this.money = []; this.jet = []; for (const d of this.drops) d.on = false; this.flood.visible = false; for (const k of this.lumps) { for (const b of k.all) b.on = false; k.live = 0; for (let i = 0; i < LUMPS; i++) k.m.setMatrixAt(i, z); k.m.visible = false; } for (const b of this.lit) b.t = b.l; for (const b of this.dust) b.m.visible = false; this.hot = 0; }
+  clear() { this.path = []; const z = new T.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < MAX; i++) this.mesh.setMatrixAt(i, z); this.mesh.instanceMatrix.needsUpdate = true; this.live.clear(); for (const s of [...this.money, ...this.jet]) this.scene.remove(s.m); this.money = []; this.jet = []; for (const d of this.drops) d.on = false; this.flood.visible = false; for (const k of this.lumps) { for (const b of k.all) b.on = false; k.live = 0; for (let i = 0; i < LUMPS; i++) k.m.setMatrixAt(i, z); k.m.visible = false; } for (const b of this.lit) b.t = b.l; for (const b of this.dust) b.m.visible = false; this.hot = 0; }
 
   // n flakes from a wall position in cells. keep: the share of them that ends up in what you are carrying
   landed = 0;
   many = 1; // how much of it there is, from the settings
-  flakes(cx, cy, n, spread, colour, size = 1, push = 1, keep = 0) { n = Math.min(1600, n * this.many); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
+  flakes(cx, cy, n, spread, colour, size = 1, push = 1, keep = 0, way = null) { // way: which way they are flung, in metres a second
+    n = Math.min(1600, n * this.many); n = Math.floor(n) + (Math.random() < n % 1 ? 1 : 0);
     n = Math.floor(n + Math.random()); const c = new T.Color(), far = Math.sqrt(C.span); size *= far; push *= far; // a bigger wall is seen from further away
     for (let i = 0; i < n; i++) { const k = this.next++ % MAX, b = this.bits[k], a = Math.random() * 6.283; const r = Math.sqrt(Math.random()) * spread, x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      this.paint.world(Math.max(1, Math.min(W - 1, x)), Math.max(1, Math.min(H - 1, y)), b.p); b.p.z += 0.02; b.v.set(rand(-0.7, 0.7) * push, rand(-0.2, 1.3) * push, rand(0.3, 1.7) * push); b.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); b.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); b.s = rand(0.006, 0.017) * size; b.t = 0; b.home = Math.random() < keep ? rand(0.18, 0.6) : 0;
+      this.paint.world(Math.max(1, Math.min(W - 1, x)), Math.max(1, Math.min(H - 1, y)), b.p); b.p.z += 0.02; b.v.set(rand(-0.7, 0.7) * push, rand(-0.2, 1.3) * push, rand(0.3, 1.7) * push); if (way) { const q = rand(0.35, 1.1); b.v.x += way[0] * q; b.v.y += way[1] * q; } b.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); b.w.set(rand(-9, 9), rand(-9, 9), rand(-9, 9)); b.s = rand(0.006, 0.017) * size; b.t = 0; b.home = Math.random() < keep ? rand(0.18, 0.6) : 0;
       const q = rand(0.8, 1.15); this.mesh.setColorAt(k, c.setRGB(Math.min(1, colour[0] / 255 * q), Math.min(1, colour[1] / 255 * q), Math.min(1, colour[2] / 255 * q), T.SRGBColorSpace)); this.live.add(k); }
     if (n) this.mesh.instanceColor.needsUpdate = true;
   }
@@ -84,7 +94,7 @@ C.Fx = class Fx {
   can(from, dir) { const m = C.makeCan(); m.position.copy(from).addScaledVector(dir, 0.35); m.position.y -= 0.12; this.scene.add(m); this.cans.push({ m, v: dir.clone().multiplyScalar(8.5 * Math.sqrt(C.span)).add(new T.Vector3(0, 1.3, 0)), t: 0 }); }
 
   update(dt, hooks) {
-    this.stream(dt, hooks); this.debris(dt, hooks); this.fly(dt, hooks); const { o } = this; let moved = false;
+    this.trail(dt); this.stream(dt, hooks); this.debris(dt, hooks); this.fly(dt, hooks); const { o } = this; let moved = false;
     for (const k of this.live) { const b = this.bits[k]; moved = true;
       if (b.home && (b.t += dt) > b.home) { const late = b.t - b.home; b.p.lerp(hooks.cup, 1 - Math.exp(-dt * (2 + late * 42))); if (late > 0.8 || b.p.distanceTo(hooks.cup) < 0.07) { b.s = 0; this.live.delete(k); this.landed++; } o.position.copy(b.p); o.rotation.copy(b.r); o.scale.setScalar(b.s); o.updateMatrix(); this.mesh.setMatrixAt(k, o.matrix); continue; }
       if (this.pull) { const d = o.position.subVectors(this.pull, b.p), l = d.length(); if (l < 0.14) { b.s = 0; b.p.y = 0; } else b.v.addScaledVector(d, dt * 40 / (l * l + 0.15)); } b.v.y -= 7.5 * dt; b.v.multiplyScalar(1 - 1.5 * dt); b.p.addScaledVector(b.v, dt); b.r.x += b.w.x * dt; b.r.y += b.w.y * dt; b.r.z += b.w.z * dt;

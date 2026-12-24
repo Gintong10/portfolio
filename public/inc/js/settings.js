@@ -21,7 +21,7 @@ C.SETTINGS = [
     { id: 'fps', name: 'Show frame rate', ...yes, def: false },
   ] },
   { tab: 'Sound', rows: [
-    vol('master', 'Everything'), vol('effects', 'Scraping and effects'), vol('dog', 'Dog', 'Barks, burps, snoring and licking.'), vol('music', 'Radio', 'You have to buy the radio first. The menu music is on this one too.', 0.9),
+    vol('master', 'Everything'), vol('effects', 'Scraping and effects'), vol('dog', 'Dog', 'Barks, burps, snoring and licking.'), vol('music', 'Music', 'The tune, the radio and the menu.', 0.9),
     { id: 'goose', name: 'Goose', type: 'slider', min: 0, max: 1, step: 0.05, def: 1, show: pct, joke: true, note: 'The goose cannot be turned down.' },
     { id: 'away', name: 'Mute when you are in another window', ...yes, def: true },
   ] },
@@ -30,13 +30,13 @@ C.SETTINGS = [
     { id: 'raw', name: 'Ignore mouse acceleration', ...yes, def: false },
     { id: 'invert', name: 'Invert up and down', ...yes, def: false },
     { id: 'toggle', name: 'Click once to keep scraping', ...yes, def: false, note: 'Click again to stop. Easier on the hand.' },
-    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['radio', 'Change the radio'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key' })),
+    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['prev', 'Tool before'], ['next', 'Tool after'], ['radio', 'Change the music'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key' })), { id: 'wheel', name: 'Change tool', type: 'text', value: 'Mouse wheel' },
   ] },
   { tab: 'Controller', rows: [
     { id: 'padSens', name: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
     { id: 'padInvert', name: 'Invert up and down', ...yes, def: false },
     { id: 'rumble', name: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.1, def: 0.7, show: pct },
-    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Crouch', 'B'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change the radio', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
+    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Crouch', 'B'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change tool', 'Left and right on the D-pad'], ['Change the music', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
   ] },
   { tab: 'Game', rows: [
     { id: 'shake', name: 'Screen shake', type: 'slider', min: 0, max: 1, step: 0.1, def: 1, show: pct },
@@ -48,7 +48,7 @@ C.SETTINGS = [
     { id: 'help', name: 'Dale helps', ...yes, def: false, note: 'Makes no difference.' },
   ] },
 ];
-const KEYDEF = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', crouch: 'KeyC', use: 'KeyE', throw: 'KeyF', radio: 'KeyR', pause: 'KeyP' };
+const KEYDEF = { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', crouch: 'KeyC', use: 'KeyE', throw: 'KeyF', prev: 'KeyZ', next: 'KeyX', radio: 'KeyR', pause: 'KeyP' };
 const DEF = {}; for (const t of C.SETTINGS) for (const r of t.rows) if (r.type === 'key') DEF[r.id] = KEYDEF[r.id.slice(4)]; else if (r.def !== undefined) DEF[r.id] = r.def; if (!D) DEF.full = false;
 const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shift', ControlLeft: 'Left Ctrl', ControlRight: 'Right Ctrl', AltLeft: 'Left Alt', AltRight: 'Right Alt', ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right', BracketLeft: '[', BracketRight: ']', Semicolon: ';', Quote: "'", Comma: ',', Period: '.', Slash: '/', Backslash: '\\', Minus: '-', Equal: '=', Backquote: '`', CapsLock: 'Caps Lock' };
 C.keyName = code => NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');

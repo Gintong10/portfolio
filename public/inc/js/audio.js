@@ -53,8 +53,8 @@ C.Sound = class Sound {
   bell(n, vol, when, out) { const o = n > 9 ? 6 : 5; this.tuned(`glass${o}`, n - (o - 5) * 12, vol, when, out); }
   often(name, secs) { const t = this.ctx?.currentTime ?? 0, k = `${name}?`, gap = t - (this.last[k] ?? -9); this.last[k] = t; return gap >= secs ? 1 : 0.45 + 0.55 * Math.max(0, gap / secs); } // things that come thick and fast get quieter
 
-  // ---- the tool in your hand. speed: 0 to 1. phase: where it is in its sweep. quick: how much coffee you have had. force: needle power
-  scrape(tool, speed, on, phase = 0, quick = 1, force = 1) {
+  // ---- the tool in your hand. speed: 0 to 1. phase: where it is in its sweep. force: needle power
+  scrape(tool, speed, on, phase = 0, quick = 1, force = 1) { // quick: how fast it swings, where 1 is a brisk human
     if (!this.ctx) return; const g = C.TOOLS[tool], v = TOOL[g.id], t = this.ctx.currentTime, dt = Math.min(0.1, Math.max(0, t - this.then)); this.then = t; this.might = Math.min(1, Math.log10(Math.max(1, force)) / 9);
     this.tired = Math.max(0, Math.min(1, this.tired + (on ? dt / 14 : -dt / 5))); glide(this.rest.gain, 1 - 0.4 * this.tired, t, 0.3); // you stop noticing it, on purpose
     if (this.bed?.id !== g.id) this.lay(g.id, C.TOOLS[tool + 1]?.id); const b = this.bed; if (!b.src) return;
@@ -111,6 +111,7 @@ C.Sound = class Sound {
     if (last) { const k = this.often('till', 1.5); this.play('till', (0.62 + rank * 0.35) * k, { when: 0.05, vary: 0.02 }); [0, 7, 12, 16, 19].slice(0, 2 + Math.round(rank * 5)).forEach((n, j) => this.key(n, 0.24 * k, 0.07 + j * 0.06)); if (rank > 0.3) this.bell(12, 0.14 * k, 0.3); if (rank > 0.6) { this.bell(19, 0.11 * k, 0.4); this.play('deep', 0.5 * k, { when: 0.05 }); } }
   }
   tip() { this.tips = (this.tips ?? 0) + 1; this.tuned('coin', TUNE[this.tips % TUNE.length] - 5, 0.15); } // he pays while he eats, one note for every bite
+  pick(k) { this.play('tick', 0.2, { vary: 0.02 }); this.key(NICE(Math.round(k * 9)), 0.13, 0.012); this.play('swell', 0.14, { rate: 2.2, low: 2400, secs: 0.2 }); } // another tool from the belt. k: how far along it, 0 to 1
   buy(big) { this.play('till', big ? 0.5 : 0.34, { vary: 0.03 }); (big ? [0, 4, 7, 12] : [7, 12]).forEach((n, i) => this.key(n, 0.24, 0.05 + i * 0.07)); if (big) { this.play('thump', 0.45, { rate: 0.9 }); this.bell(12, 0.13, 0.3); for (const n of [0, 7]) this.tuned('pad4', n, 0.09, 0.05); } }
   fanfare() { this.play('fanfare', 0.75, { vary: 0, when: 0.35 }); }
   feat() { [0, 4, 7, 12].forEach((n, i) => this.key(n, 0.22, i * 0.09)); this.bell(19, 0.12, 0.36); this.bark(0.5); }
@@ -162,6 +163,13 @@ C.Sound = class Sound {
     if (this.on !== station) { this.on = station; const was = this.song; if (was?.src) { (this.spots ??= {})[was.station] = this.heard(was); was.gain.gain.setTargetAtTime(0, t, 0.05); was.src.stop(t + 0.4); } this.song = null; if (station) { const now = this.song = { station }, name = `radio-${station}`; tape(name).then(k => { if (!k) { if (this.song === now) this.on = undefined; return; } if (this.song !== now || this.ctx !== ctx) return; if (!this.keep) for (const n in tapes) if (n.startsWith('radio-') && n !== name) drop(n);
       const src = ctx.createBufferSource(), gain = ctx.createGain(), from = this.spots?.[station] ?? 0; src.buffer = k.buffer; src.loop = true; src.connect(gain).connect(this.air); src.start(0, from); Object.assign(now, { src, gain, k, from, since: ctx.currentTime }); }); } }
     const s = this.song; if (!station || !s?.src) return (this.vu = (this.vu ?? 0) * 0.86); const { vu } = s.k.about, i = this.heard(s) * 20 | 0; return (this.vu = Math.max((this.vu ?? 0) * 0.86, (vu.charCodeAt(i % vu.length) - 48) / 9));
+  }
+  // ---- the tune: silly, and it goes round and round. It is there from the start, and makes way for the radio. on: whether it should be playing
+  tune(on) {
+    if (!this.ctx) return; const ctx = this.ctx, t = ctx.currentTime; let n = this.ditty; if (n && n.ctx !== ctx) n = this.ditty = null;
+    if (!n) { if (!on) return; const now = n = this.ditty = { ctx }; tape('tune').then(k => { if (this.ditty !== now) return; if (!k) { this.ditty = null; return; } const src = ctx.createBufferSource(), gain = ctx.createGain(); src.buffer = k.buffer; src.loop = true; src.loopStart = k.about.from; src.loopEnd = k.about.to; gain.gain.value = 0; src.connect(gain).connect(this.bus.music); src.start(); Object.assign(now, { src, gain, k, since: ctx.currentTime, from: 0 }); }); }
+    if (!n.src) return; if (on && n.rest) { const s = ctx.createBufferSource(); s.buffer = n.k.buffer; s.loop = true; s.loopStart = n.k.about.from; s.loopEnd = n.k.about.to; s.connect(n.gain); s.start(0, n.from); Object.assign(n, { src: s, rest: false, since: t, done: 0 }); } // it carries on where it was
+    glide(n.gain.gain, on ? 0.26 * (1 - (this.strain ?? 0) * 0.75) : 0, t, on ? 0.25 : 0.12); if (on) n.done = 0; else if (!n.rest) { n.done ||= t + 1; if (t > n.done) { const { from, to } = n.k.about, at = n.from + t - n.since; n.from = at < to ? at : from + (at - from) % (to - from); n.rest = true; n.src.stop(); } }
   }
   heard(s) { return (s.from + this.ctx.currentTime - s.since) % s.k.buffer.duration; }
 };

@@ -5,7 +5,7 @@ const C = (globalThis.Coats ??= {}), cleared = era => s => s.era > era || (s.era
 C.FEATS = [
   { id: 'FIRST_FLAKE', name: 'It came off', text: 'Scrape the wall.', art: { tool: 'needle' }, when: s => s.coats > 0.0004 },
   { id: 'FED', name: 'He ate it', text: 'Feed the dog some paint.', art: { dog: {} }, when: s => s.stats.fed > 0 },
-  { id: 'TOOTHPICK', name: 'An upgrade, technically', text: 'Buy the toothpick.', art: { tool: 'pick' }, when: s => s.tool > 0 },
+  { id: 'TOOTHPICK', name: 'An upgrade, technically', text: 'Buy the toothpick.', art: { tool: 'pick' }, when: s => s.owned > 0 },
   { id: 'BILL', name: 'Finders keepers', text: 'Find money in the wall.', art: { bill: true }, when: s => s.stats.bills > 0 },
   { id: 'PET', name: 'He did not notice', text: 'Pat the dog.', art: { dog: { tilt: -0.3, collar: '#2a9d9b' } }, when: s => s.stats.pets > 0 },
   { id: 'PET_50', name: 'That is enough', text: 'Pat the dog 50 times.', art: { dog: { tilt: 0.7, collar: '#e8648f' } }, when: s => s.stats.pets >= 50 },
