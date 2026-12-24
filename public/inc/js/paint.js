@@ -185,6 +185,13 @@ C.Paint = class Paint {
     return null;
   }
   world(cx, cy, out = new T.Vector3()) { return out.set(cx * CELL - WIDE / 2, TALL - cy * CELL, -C.deep(this.sim.depthAt(cx, cy))); }
+  // Is there paint where a body would be? An upright cylinder, checked against every cell it touches, so that nothing thin slips past. A few stray cells do not count.
+  blocked(x, z, r, y0, y1, few = 0.0018) {
+    if (z - r >= 0) return false; const s = C.spanAt(Math.max(0, -z - r)), w = z > 0 ? Math.sqrt(r * r - z * z) : r; if (Math.abs(x) + w > C.WIDE / 2 * s || y1 > C.TALL * s) return true;
+    const { sim } = this, e = C.ERAS[sim.era], per = (e.end - e.start) / (e.z1 - e.z0), { wide, tall, cell } = C, a = Math.max(0, Math.ceil((x - w + wide / 2) / cell)), b = Math.min(W - 1, Math.floor((x + w + wide / 2) / cell)), top = Math.max(0, Math.floor((tall - y1) / cell)), low = Math.min(H - 1, Math.ceil((tall - y0) / cell)), most = few / (cell * cell * 3); let n = 0;
+    for (let i = a; i <= b; i++) { const d = (i + 0.5) * cell - wide / 2 - x, need = Math.sqrt(Math.max(0, r * r - d * d)) - z; if (need <= e.z0) continue; const c = Math.min(e.end, e.start + (need - e.z0) * per) - 1e-6; if (need > e.z1 + 0.001) return true; for (let j = top; j <= low; j += 3) if (sim.depth[j * W + i] < c && ++n > most) return true; }
+    return false;
+  }
   solid(x, y, z) { return z < 0 && (Math.abs(x) > WIDE / 2 || y > TALL || -z > C.deep(this.sim.depthAt((x + WIDE / 2) / CELL, (TALL - y) / CELL))); }
 };
 }

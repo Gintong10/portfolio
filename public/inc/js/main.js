@@ -117,27 +117,32 @@ function tug(dt) {
   const speed = Math.min(1, s.v / 520); tension = speed ? 1 : s.strain * (0.4 + 0.6 * s.gave / 4); sound.pull(speed ? 0 : tension, speed); shake = Math.max(shake, speed ? 0.55 : tension ** 2 * 0.5); if ((buzz -= dt) < 0) { buzz = 0.07; input.shake(speed ? 0.9 : tension * 0.6, 0.2 + tension * 0.6, 90); }
   crumb += dt * (speed ? 130 : tension * 26); while (crumb > 1) { crumb--; const [x, y] = strips.edges(s, s.at + Math.random() * (speed ? 8 : 30 * s.strain))[Math.random() * 2 | 0]; fx.flakes(x, y, 1, 4, paint.colourAt(sim.depthAt(x, y), x, y), speed ? 1.5 : 0.9, speed ? 1.7 : 0.7, speed ? 0.7 : 0); }
 }
-let gained = 0, gainLeft = 0; function gain(v, big, huge) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = huge ? 3.4 : big ? 2.2 : 1.5; const e = $('gain'); e.textContent = `+${huge ? '$' + Math.round(gained).toLocaleString('en-US') : C.money(gained)}`; e.className = huge ? 'big huge' : big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
+let gained = 0, gainLeft = 0; function gain(v, big, huge) { gained = (gainLeft > 0 ? gained : 0) + v; gainLeft = huge ? 4.4 : big ? 3.4 : 2.6; const e = $('gain'); e.textContent = `+${huge ? '$' + Math.round(gained).toLocaleString('en-US') : C.money(gained)}`; e.className = huge ? 'big huge' : big || (e.className && !e.hidden) ? 'big' : ''; e.hidden = false; e.style.fontSize = ''; const most = innerWidth / S.hud * 0.7, w = e.offsetWidth; if (w > most) e.style.fontSize = `${parseFloat(getComputedStyle(e).fontSize) * most / w}px`; e.style.animation = 'none'; void e.offsetWidth; e.style.animation = ''; }
 room.outside.sound = k => sound[k](); const hooks = { lap: new T.Vector3(), pocketed: c => { owed = Math.max(0, owed - c.worth); if (!playing) return; sound.pocket(c.kind, c.far, c.last, worth); if (c.last || now - ticked > 0.11) { ticked = now; pulse('money'); input.shake(c.last ? 0.5 : 0.08, c.last ? 0.7 : 0.25, c.last ? 160 : 60); } if (c.last && pay) { gain(pay.total, pay.big); shake = Math.max(shake, 0.25 + worth * 0.5); } }, land: k => { if (now - (hooks.landed ?? -1) > 0.05) { hooks.landed = now; sound.land(k); } }, pocket: new T.Vector3(), cup: new T.Vector3(), mouth: new T.Vector3(), thud: () => sound.thud(), burst: (x, y) => sim.splash(x, y), miss: () => { sound.clunk(); sim.cooldown = Math.min(sim.cooldown, 2); } };
 
 // ---- walking. Paint is solid until you have dug it out.
-const ring = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4) * RADIUS, Math.sin(i * Math.PI / 4) * RADIUS]);
-function ledge(x, z) { let g = 0; if (z - RADIUS < 0) for (const [a, b] of ring) for (let y = 0.45; y > g; y -= 0.05) if (paint.solid(x + a * 0.7, y - 0.02, z + b * 0.7)) { g = y; break; } return g; }
+// How high you have to step up to stand here: paint left along the floor.
+function ledge(x, z) { if (z - RADIUS < 0) for (let y = 0.45; y > 0.01; y -= 0.05) if (paint.blocked(x, z, RADIUS * 0.7, y - 0.05, y, 0.0012)) return y; return 0; }
 // Is there no paint where your body would be? low: 0 standing, 1 crouching
-function fits(x, z, low) { if (z - RADIUS >= 0) return true; const g = ledge(x, z), top = g + 1.72 - low * DUCK; for (const [a, b] of ring) for (let y = g + 0.5; y < top; y += 0.2) if (paint.solid(x + a, y, z + b)) return false; return true; }
+function fits(x, z, low) { if (z - RADIUS >= 0) return true; const g = ledge(x, z); return !paint.blocked(x, z, RADIUS, g + 0.46, g + 1.72 - low * DUCK); }
 function free(x, z) {
-  if (Math.abs(x) > ROOM.x - RADIUS || z > ROOM.z - RADIUS) return false;
+  if ((z > -0.1 && Math.abs(x) > ROOM.x - RADIUS) || z > ROOM.z - RADIUS) return false;
   for (const b of room.blocks) if (Math.abs(x - b.x) < b.w + RADIUS && Math.abs(z - b.z) < b.d + RADIUS) return false;
   const t = room.trolley.position; if (Math.abs(x - t.x) < 0.24 + RADIUS && z > t.z - 2.2 - RADIUS && z < t.z + 1.12 + RADIUS) return false;
   return fits(x, z, me.low);
 }
+// Something has moved into you. Go to the nearest place where you fit, and nowhere else.
+function shove(dt) {
+  for (const r of [0.05, 0.12, 0.22, 0.35, 0.55, 0.8, 1.2, 1.7, 2.4, 3.4]) for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, x = me.x + Math.sin(a) * r, z = me.z + Math.cos(a) * r; if (free(x, z)) { const k = Math.min(1, dt * 3 / r); me.x += (x - me.x) * k; me.z += (z - me.z) * k; return; } }
+  me.z += dt * 3; me.x *= 1 - Math.min(1, dt * 2); // nowhere near: back the way you came, towards the middle
+}
 function walk(dt) {
-  const on = id => (input.down(id) ? 1 : 0), f = on('forward') - on('back') - input.move[1], s = on('right') - on('left') + input.move[0], l = Math.max(1, Math.hypot(f, s)), duck = on('crouch') || input.now?.buttons[1].pressed || (me.low > 0.5 && !fits(me.x, me.z, 0)) ? 1 : 0; // no standing up into a ceiling
+  const on = id => (input.down(id) ? 1 : 0), f = on('forward') - on('back') - input.move[1], s = on('right') - on('left') + input.move[0], l = Math.max(1, Math.hypot(f, s)), duck = on('crouch') || input.now?.buttons[1].pressed || (me.low > 0.02 && !fits(me.x, me.z, 0)) ? 1 : 0; // no standing up into a ceiling
   me.low += (duck - me.low) * (1 - Math.exp(-dt * 13)); if (Math.abs(duck - me.low) < 0.003) me.low = duck; const v = (on('run') ? 4.9 : 3.1) * (1 - me.low * 0.5);
   const gx = (-Math.sin(me.yaw) * f + Math.cos(me.yaw) * s) / l * v, gz = (-Math.cos(me.yaw) * f - Math.sin(me.yaw) * s) / l * v, k = 1 - Math.exp(-dt * 12); me.vx += (gx - me.vx) * k; me.vz += (gz - me.vz) * k;
-  if (!free(me.x, me.z)) { const t = room.trolley.position; if (room.moving || Math.abs(me.x - t.x) < 0.5) me.x += dt * 2.5; else me.z += dt * 1.5; } // something moved into you
+  if (!free(me.x, me.z)) shove(dt);
   let slack = 1; if (grab) { paint.world(grab.x, grab.y, foot); const dx = me.x - foot.x, dz = me.z - foot.z; if (dx * me.vx + dz * me.vz > 0) slack = Math.max(0.03, Math.min(1, 1 - (Math.hypot(dx, dz) - 1.5) / 0.9)); } // the strip holds you back until it gives
-  const nx = me.x + me.vx * dt * slack, nz = me.z + me.vz * dt * slack; let go = 0; if (free(nx, me.z)) { go += Math.abs(nx - me.x); me.x = nx; } if (free(me.x, nz)) { go += Math.abs(nz - me.z); me.z = nz; }
+  const dx = me.vx * dt * slack, dz = me.vz * dt * slack, n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.09)); let go = 0; for (let i = 0; i < n; i++) { const nx = me.x + dx / n, nz = me.z + dz / n; if (free(nx, me.z)) { go += Math.abs(dx) / n; me.x = nx; } if (free(me.x, nz)) { go += Math.abs(dz) / n; me.z = nz; } } // short steps, so that a slow computer does not walk through things
   const ground = ledge(me.x, me.z); if ((input.down('jump') || input.now?.buttons[0].pressed) && me.y <= ground + 0.01) me.vy = 3; me.vy -= 9.5 * dt; me.y += me.vy * dt; if (me.y < ground) { me.y += (ground - me.y) * Math.min(1, dt * 14); if (me.vy < 0) me.vy = 0; }
   const was = me.walk; me.walk += go * 1.9; if (Math.floor(was / Math.PI) !== Math.floor(me.walk / Math.PI) && me.y < ground + 0.05) sound.step(me.z < 0);
 }

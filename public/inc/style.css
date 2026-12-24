@@ -15,7 +15,7 @@ h1, h2, p, dl, dd { margin: 0; }
 #where p { font-size: 15px; } #year { font: 700 23px/1.1 var(--big); margin-right: 5px; } #era { font: 600 19px/1.1 var(--big); }
 .track { height: 7px; margin: 5px 0 4px; background: #0005; } #bar { height: 100%; background: #fff; }
 #force { left: 22px; top: 176px; padding: 4px 18px 6px 16px; background: #b5422c; clip-path: polygon(0 0, 100% 0, 98.6% 60%, 100% 100%, .5% 100%, 0 55%); font: 600 19px/1.1 var(--big); } #needles { font: 700 32px/1 var(--big); font-variant-numeric: tabular-nums; } #times { margin-left: 8px; font: 700 30px/1 var(--big); color: #ffe14a; }
-#money { right: 22px; top: 20px; padding: 7px 20px; font: 700 46px/1 var(--big); font-variant-numeric: tabular-nums; clip-path: polygon(1% 0, 100% 0, 99% 55%, 100% 100%, 0 100%, 1.4% 45%); }
+#money { right: 22px; top: 20px; transform-origin: 100% 0; padding: 7px 20px; font: 700 46px/1 var(--big); font-variant-numeric: tabular-nums; clip-path: polygon(1% 0, 100% 0, 99% 55%, 100% 100%, 0 100%, 1.4% 45%); }
 #bucket { left: 22px; bottom: 22px; width: 250px; height: 36px; overflow: hidden; background: #1c3f63; } #fill { height: 100%; background: var(--tape); }
 #fill-text { position: absolute; inset: 0; padding-left: 14px; font: 600 21px/36px var(--big); } #bucket.full { background: #b3261c; } #bucket.full #fill { background: #d23a2c; }
 #can { left: 22px; bottom: 68px; padding: 3px 14px; font: 600 20px/1.3 var(--big); background: #b52a62; }

@@ -5,6 +5,7 @@ C.TOTAL = 1_000_000;
 C.W = 640; C.H = 400;          // wall cells
 C.WIDE = 3.6; C.TALL = 2.25;   // metres
 C.CELL = C.WIDE / C.W;
+C.span = 1; C.wide = C.WIDE; C.tall = C.TALL; C.cell = C.CELL; C.spanAt = () => 1;
 
 // Each era runs from the previous `end` to its own `end`, in coats. art: its picture in covers.js.
 // hard: higher makes the era last longer (set with tools/balance.js).

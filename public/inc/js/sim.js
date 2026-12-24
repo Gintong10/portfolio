@@ -8,6 +8,10 @@ C.going = s => s.at < s.len * GIVES[s.gave]; // it has given, and is still comin
 // Half the width of a strip, in cells, a cells from the edge of the wall. Narrow where it starts, then wide, then a ragged point.
 C.stripWide = (s, a) => { const u = Math.max(0, Math.min(1, a / s.len)), e = Math.min(1, u * 1.9), t = Math.max(0, (u - 0.78) / 0.22); return s.half * (0.42 + 0.72 * e * (2 - e)) * Math.sqrt(1 - t * t) + Math.sin(a * 0.06 + s.seed) * 4 * (1 - t); };
 
+// The wall is 3.6 metres wide, and an old room can be fifty metres thick. If every bump kept growing with the depth, the wall would turn into needles, so in thick rooms it holds its shape:
+// a tool levels what it presses on, a hole gets no deeper than it is wide, and force that is left over brings down the paint that sticks out most. CALM: how bumpy a room may get, in metres. 0: thin enough to leave alone.
+const CALM = C.ERAS.map(e => { const t = e.z1 - e.z0; return t < 0.7 ? 0 : t < 1.2 ? 0.13 : 0.075; }), PLAIN = { amt: 0, rough: 1, pull: 0, mean: 0, lost: 0 };
+
 // Smooth repeating noise, 0.5 to 1.5, so paint sticks unevenly and edges look torn.
 function makeNoise(seed) {
   let s = seed >>> 0; const rnd = () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296);
@@ -39,7 +43,7 @@ C.Sim = class Sim {
     this.era = 0; this.phase = 'scrape'; // scrape, release, reveal, end
     this.money = 0; this.earned = 0; this.bucket = 0; this.time = 0; this.tool = 0;
     this.levels = Object.fromEntries(C.UPGRADES.map(u => [u.id, 0]));
-    this.cooldown = 0; this.releaseT = 0; this.carry = 0; this.luck = 0; this.wind = 0.62; this.path = null; this.dir = [1, 0]; this.direct = false;
+    this.cooldown = 0; this.releaseT = 0; this.carry = 0; this.luck = 0; this.wind = 0.62; this.path = null; this.dir = [1, 0]; this.direct = false; this.spare = this.fell = 0;
     this.splashes = []; this.crew = []; this.events = []; this.signed = false; this.ink = []; this.curios ??= []; this.sent = []; this.shifts ??= 0;
     this.stats = { fed: 0, pets: 0, rips: 0, bills: 0, cans: 0, chunks: 0, burps: 0, huge: 0 }; this.spots = []; this.nextSpot = 40; this.pecker = { x: W / 2, y: H / 2, wait: 2 }; this.goat = { wait: 12, x: W / 2, warned: false }; this.bury();
   }
@@ -91,44 +95,64 @@ C.Sim = class Sim {
   pour() { const big = this.stats.fed > 5 && Math.random() < 0.07, got = this.worth * (big ? 3 : 1); this.pay(got); this.bucket = 0; this.stats.fed++; if (big) this.stats.burps++; return { got, big }; } // now and then, a big one
 
   // ---- removing paint
-  carve(cx, cy, reach, amount, tilt) { // tilt: a slanted strip { ux, uy, len, wide } that holds every cell that can change, so the rest can be skipped
+  // How to press here. amt: coats, wanted. r: half the width of the hole, in cells. w: the share of it a place gets, from -1 to 1 across the hole both ways.
+  // Gives back the coats to take, how much of the bumpiness to keep, and how hard to pull towards the mean, so that what comes off adds up to the same. lost: what the hole was too deep for.
+  plan(cx, cy, r, amt, w, free) {
+    const R = CALM[this.era]; if (!R) return { ...PLAIN, amt }; const e = C.ERAS[this.era], per = (e.z1 - e.z0) / (e.end - this.start), { depth } = this; let m = 0, mw = 0, o = 0, on = 0;
+    for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) { const k = w(i / 4.5, j / 4.5); if (!k) continue; const x = cx + k.x | 0, y = cy + k.y | 0; if (x < 0 || y < 0 || x >= W || y >= H) continue; m += depth[y * W + x] * k.w; mw += k.w; }
+    if (!mw) return { ...PLAIN, amt }; m /= mw; let take = amt;
+    if (!free) { for (let i = 0; i < 24; i++) { const a = i * 2.39996, q = r * (1.35 + (i % 3) * 0.4), x = cx + Math.cos(a) * q | 0, y = cy + Math.sin(a) * q | 0; if (x < 0 || y < 0 || x >= W || y >= H) continue; o += depth[y * W + x]; on++; }
+      const most = Math.min(0.75, Math.max(0.03, r * C.CELL * 0.85)), left = Math.max(0, most - (on ? (m - o / on) * per : 0)) / per; take = Math.max(amt * 0.04, left ? left * (1 - Math.exp(-amt / left)) : 0); }
+    const t = take * per; return { amt: take, rough: R / (R + t), pull: 1 - Math.exp(-t / R), mean: m, lost: amt - take };
+  }
+
+  // amt: coats. share: how much of that a cell gets, 0 to 1 and a little over. free: a hole as deep as you like
+  carve(cx, cy, reach, amt, share, free) {
     const x0 = Math.max(0, Math.ceil(cx - reach)), x1 = Math.min(W - 1, Math.floor(cx + reach)), y0 = Math.max(0, Math.ceil(cy - reach)), y1 = Math.min(H - 1, Math.floor(cy + reach));
     if (x0 > x1 || y0 > y1) return 0;
-    const { depth, noise, floor } = this, soft = this.mercy / C.ERAS[this.era].hard, ox = this.era * 173, oy = this.era * 97;
-    let removed = 0, opened = 0, l = W, r = -1, top = H, low = -1, most = 0;
-    for (let y = y0; y <= y1; y++) { const row = y * W, nrow = ((y + oy) % H) * W; let from = x0, to0 = x1;
-      if (tilt) { const { ux, uy, len, wide } = tilt, dy = y - cy; if (Math.abs(ux) > 1e-3) { const m = -dy * uy / ux, r = Math.abs(len / ux); from = Math.max(from, Math.floor(cx + m - r)); to0 = Math.min(to0, Math.ceil(cx + m + r)); } if (Math.abs(uy) > 1e-3) { const m = dy * ux / uy, r = Math.abs(wide / uy); from = Math.max(from, Math.floor(cx + m - r)); to0 = Math.min(to0, Math.ceil(cx + m + r)); } }
-      for (let x = from; x <= to0; x++) {
-        const d = depth[row + x]; if (d >= floor) continue;
-        const a = amount(x - cx, y - cy, noise[nrow + (x + ox) % W]) * soft; if (!(a > 0)) continue;
+    const { depth, noise, floor } = this, soft = this.mercy / C.ERAS[this.era].hard, ox = this.era * 173, oy = this.era * 97, { amt: A, rough, pull, mean, lost } = free === 'all' ? { ...PLAIN, amt } : this.plan(cx, cy, reach / 1.3, amt * soft, (u, v) => { const x = u * reach, y = v * reach, w = share(x, y, 1); return w > 0 ? { x, y, w } : null; }, free);
+    let removed = 0, opened = 0, l = W, r = -1, top = H, low = -1, most = 0, felt = 0;
+    for (let y = y0; y <= y1; y++) { const row = y * W, nrow = ((y + oy) % H) * W;
+      for (let x = x0; x <= x1; x++) {
+        const d = depth[row + x]; if (d >= floor) continue; const n = noise[nrow + (x + ox) % W], w = share(x - cx, y - cy, n); if (!(w > 0)) continue; felt += w;
+        const a = w * A * (1 + (n - 1) * rough) + Math.min(1, w) * pull * (mean - d); if (!(a > 0)) continue;
         let to = d + a; if (to >= floor) { to = floor; opened++; }
         depth[row + x] = to; removed += depth[row + x] - d; if (to - d > most) most = to - d; if (x < l) l = x; if (x > r) r = x; if (y < top) top = y; low = y;
       } }
-    return removed ? this.took(removed, opened, l, top, r, low, most) : 0;
+    this.spare += lost * felt; return removed ? this.took(removed, opened, l, top, r, low, most) : 0;
+  }
+  // The force that was left over. It goes to whatever sticks out most: the sides of the hole cave in, then the rest of the wall.
+  crumble() {
+    if (!CALM[this.era]) { this.spare = 0; return; } const e = C.ERAS[this.era], per = (e.z1 - e.z0) / (e.end - this.start), step = CALM[this.era] / per;
+    for (let k = 0; k < 4 && this.spare > N * step * 0.004; k++) {
+      let x = 0, y = 0, d = Infinity; for (let i = 0; i < 40; i++) { const a = Math.random() * W, b = Math.random() * H, q = this.depthAt(a, b); if (q < d) { d = q; x = a; y = b; } } if (d >= this.floor) { this.spare = 0; return; }
+      const r = 38 + Math.random() * 52, area = r * r * 2.1, amt = Math.min(this.spare / area, Math.max(step, this.coats - d + step)), soft = this.mercy / e.hard, got = this.carve(x, y, r * 1.3, amt / soft, (dx, dy, n) => Math.min(1, (1 - Math.sqrt(dx * dx + dy * dy) / r - (n - 1) * 0.6) * 2.4), 'level');
+      this.spare = Math.max(0, this.spare - Math.max(got, area * amt * 0.2)); if (got && this.time > this.fell) { this.fell = this.time + 0.16; this.events.push({ type: 'chunk', x, y, r: r * 0.8, d }); }
+    }
   }
 
   // One press of a tool. The same sums as carve, written out for the two shapes that do nearly all the work, because a big tool covers a hundred thousand cells every frame.
   stamp(cx, cy, ux, uy, half, round, amt, teeth = 0, missing = -1, between = 0) {
     const drift = teeth ? Math.sin(this.time * 2.3) * 0.5 : 0, len = this.bladeLength(half), reach = round ? half : Math.hypot(half, len); // teeth drift, so the next stroke cuts what this one left. The blade fades along the stroke so overlapping presses add up to one even pass
     const x0 = Math.max(0, Math.ceil(cx - reach)), x1 = Math.min(W - 1, Math.floor(cx + reach)), y0 = Math.max(0, Math.ceil(cy - reach)), y1 = Math.min(H - 1, Math.floor(cy + reach)); if (x0 > x1 || y0 > y1) return 0;
-    const { depth, noise, floor } = this, soft = this.mercy / C.ERAS[this.era].hard, ox = this.era * 173, oy = this.era * 97, steep = half > 25 ? half * 0.16 : half * 0.5, wide = half * 1.112, way = ux < 0 ? -1 : 1, whole = 1 - 1 / 2.2 - 1e-9, flat = 1 - 1 / steep - 1e-9; // big tools leave sloped edges. whole, flat: nearer the middle than this, the cut is at full depth, and that can be told without the slow sums
-    let removed = 0, opened = 0, l = W, r = -1, top = H, low = -1, most = 0;
+    const { depth, noise, floor } = this, soft = this.mercy / C.ERAS[this.era].hard, ox = this.era * 173, oy = this.era * 97, { amt: A, rough: bumps, pull, mean, lost } = this.plan(cx, cy, half, amt * soft, (u, v) => { if (round) { const q = Math.sqrt(u * u + v * v); return q < 1 ? { x: u * half, y: v * half, w: Math.min(1, (1 - q) * 2.2) } : null; } return { x: u * len * ux - v * half * uy, y: u * len * uy + v * half * ux, w: 1 - Math.abs(u) }; }), steep = half > 25 ? half * 0.16 : half * 0.5, wide = half * 1.112, way = ux < 0 ? -1 : 1, whole = 1 - 1 / 2.2 - 1e-9, flat = 1 - 1 / steep - 1e-9; // big tools leave sloped edges. whole, flat: nearer the middle than this, the cut is at full depth, and that can be told without the slow sums
+    let removed = 0, opened = 0, l = W, r = -1, top = H, low = -1, most = 0, felt = 0;
     for (let y = y0; y <= y1; y++) { const row = y * W, nrow = ((y + oy) % H) * W, dy = y - cy; let from = x0, to0 = x1; // from, to0: the part of the row the tool can reach
       if (round) { const q = (half * 1.151) ** 2 - dy * dy, k = q > 0 ? Math.sqrt(q) : 0; from = Math.max(from, Math.floor(cx - k)); to0 = Math.min(to0, Math.ceil(cx + k)); }
       else { if (Math.abs(ux) > 1e-3) { const m = -dy * uy / ux, k = Math.abs(len / ux); from = Math.max(from, Math.floor(cx + m - k)); to0 = Math.min(to0, Math.ceil(cx + m + k)); } if (Math.abs(uy) > 1e-3) { const m = dy * ux / uy, k = Math.abs(wide / uy); from = Math.max(from, Math.floor(cx + m - k)); to0 = Math.min(to0, Math.ceil(cx + m + k)); } }
       const yy = dy * dy, yu = dy * uy, yv = dy * ux; let first = -1, last = -1;
       for (let x = from, nx = (from + ox) % W; x <= to0; x++, nx = nx + 1 === W ? 0 : nx + 1) {
-        const d = depth[row + x]; if (d >= floor) continue; const dx = x - cx, n = noise[nrow + nx]; let a;
-        if (round) { const rough = (n - 1) * 0.3, sq = dx * dx + yy, k = (whole - rough) * half; if (sq < k * k) a = amt * n * soft; else { const q = Math.sqrt(sq) / half + rough; if (q >= 1) continue; a = amt * n * Math.min(1, (1 - q) * 2.2) * soft; } }
+        const d = depth[row + x]; if (d >= floor) continue; const dx = x - cx, n = noise[nrow + nx]; let w = 1;
+        if (round) { const rough = (n - 1) * 0.3, sq = dx * dx + yy, k = (whole - rough) * half; if (sq >= k * k) { const q = Math.sqrt(sq) / half + rough; if (q >= 1) continue; w = Math.min(1, (1 - q) * 2.2); } }
         else {
           const along = 1 - Math.abs(dx * ux + yu) / len; if (along <= 0) continue; const over = dx * uy - yv, rough = (n - 1) * 0.22; let side = 1, cut = 1; if (!(Math.abs(over) < (flat - rough) * half)) { side = (1 - Math.abs(over) / half - rough) * steep; if (side <= 0) continue; }
-          if (teeth) { const q = (way * over / half * 0.5 + 0.5) * teeth; if (Math.floor(q) === missing) continue; const w = q + drift; cut = Math.abs(w - Math.floor(w) - 0.5) > 0.28 ? between : 1; }
-          a = amt * n * along * Math.min(1, side) * cut * soft; }
-        if (!(a > 0)) continue; let to = d + a; if (to >= floor) { to = floor; opened++; }
+          if (teeth) { const q = (way * over / half * 0.5 + 0.5) * teeth; if (Math.floor(q) === missing) continue; const g = q + drift; cut = Math.abs(g - Math.floor(g) - 0.5) > 0.28 ? between : 1; }
+          w = along * Math.min(1, side) * cut; }
+        felt += w; const a = w * (A * (1 + (n - 1) * bumps) + pull * (mean - d)); if (!(a > 0)) continue; let to = d + a; if (to >= floor) { to = floor; opened++; }
         depth[row + x] = to; removed += depth[row + x] - d; if (to - d > most) most = to - d; if (first < 0) first = x; last = x;
       }
       if (first >= 0) { if (first < l) l = first; if (last > r) r = last; if (y < top) top = y; low = y; } }
-    return removed ? this.took(removed, opened, l, top, r, low, most) : 0;
+    this.spare += lost * felt; return removed ? this.took(removed, opened, l, top, r, low, most) : 0;
   }
   bladeLength(half) { return Math.max(4.5, half * 0.45); }
   spacing(half, round) { return round ? half * 0.25 : this.bladeLength(half) / 3; }
@@ -156,8 +180,8 @@ C.Sim = class Sim {
   rest() { this.wind = 0.62; this.path = null; } // not working: the next hit is half wound up, so it lands soon after you press
   strike(x, y, half, amt) { // one hit: a crater with a broken edge
     const id = this.gear.id, d = this.depthAt(x, y), sx = id === 'digger' ? 0.86 : 1, sy = id === 'digger' ? 1.2 : 1, turn = Math.random() * 6.283, r = id === 'goose' ? half * (0.62 + Math.random() * 0.3) : half; if (id === 'goose') amt *= 2;
-    const removed = this.carve(x, y, r * 1.35, (dx, dy, n) => { const q = Math.sqrt(dx * dx * sx * sx + dy * dy * sy * sy) / r + (n - 1) * 0.34; if (q >= 1.08) return 0; let k = Math.min(1, (1.08 - q) * 2.4);
-      if (id === 'rex') { const a = Math.atan2(dy, dx) * 9 + turn; k *= q > 0.62 ? 0.75 + 0.75 * Math.max(0, Math.sin(a)) : 1; } return amt * n * k; });
+    const removed = this.carve(x, y, r * 1.35, amt, (dx, dy, n) => { const q = Math.sqrt(dx * dx * sx * sx + dy * dy * sy * sy) / r + (n - 1) * 0.34; if (q >= 1.08) return 0; let k = Math.min(1, (1.08 - q) * 2.4);
+      if (id === 'rex') { const a = Math.atan2(dy, dx) * 9 + turn; k *= q > 0.62 ? 0.75 + 0.75 * Math.max(0, Math.sin(a)) : 1; } return k; });
     this.events.push({ type: 'hit', id, x, y, r, d, removed }); return removed;
   }
 
@@ -167,8 +191,10 @@ C.Sim = class Sim {
   }
   chunk(x, y, r) {
     const d = this.depthAt(x, y), amt = this.power * 3;
-    if (this.carve(x, y, r * 1.35, (dx, dy, n) => Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.7 < 1 ? amt : 0)) this.events.push({ type: 'chunk', x, y, r, d });
+    if (this.carve(x, y, r * 1.35, amt, (dx, dy, n) => this.broken(Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.7))) this.events.push({ type: 'chunk', x, y, r, d });
   }
+
+  broken(q) { return q >= 1 ? 0 : CALM[this.era] ? Math.min(1, (1 - q) * 3) : 1; } // the edge of a piece that comes off: clean in thin paint, sloping in thick
 
   splash(x, y) { // a thrown can has hit the wall
     this.stats.cans++; const r = 66 + this.levels.strip * 4; this.splashes.push({ x, y, r, left: 1.7 }); this.events.push({ type: 'splash', x, y, r, d: this.depthAt(x, y) });
@@ -191,7 +217,7 @@ C.Sim = class Sim {
   get wrench() { const k = this.half * this.speed / 4.9; return Math.max(this.layer * 1.4, this.power * 7 * (k < 1 ? k : k ** 0.7) * (1 + 0.12 * this.levels.damp)); } // how much paint comes off with a corner or a bubble. It grows with how wide and how fast you are, or a strip would soon be worth less than the time it takes
   tear(s, to) { // free the strip from where it is to `to`. Every cell comes away once
     const from = s.at || -60, mid = (Math.max(0, from) + to) / 2, amt = this.wrench; this.heap = true;
-    this.carve(s.x0 + s.ux * mid, s.y0 + s.uy * mid, Math.hypot(s.half * 1.3 + 10, (to - Math.max(0, from)) / 2 + 12), (dx, dy, n) => { const a = dx * s.ux + dy * s.uy + mid + (n - 1) * 18; return a >= from && a < to && Math.abs(dy * s.ux - dx * s.uy) + (n - 1) * 15 < C.stripWide(s, a) ? amt : 0; });
+    this.carve(s.x0 + s.ux * mid, s.y0 + s.uy * mid, Math.hypot(s.half * 1.3 + 10, (to - Math.max(0, from)) / 2 + 12), amt, (dx, dy, n) => { const a = dx * s.ux + dy * s.uy + mid + (n - 1) * 18; return a >= from && a < to ? this.broken((Math.abs(dy * s.ux - dx * s.uy) + (n - 1) * 15) / C.stripWide(s, a)) : 0; });
     this.heap = false; s.at = to; s.x = Math.max(0, Math.min(W - 1, s.x0 + s.ux * (to + 8))); s.y = Math.max(0, Math.min(H - 1, s.y0 + s.uy * (to + 8)));
   }
   // Pull. It stretches as far as you drag it, gives a little, then holds again, less each time, then goes. hand: where you have dragged the loose end to, in cells along the strip.
@@ -205,10 +231,10 @@ C.Sim = class Sim {
   rip(s) { // all at once: bubbles, and corners for the bot that measures the game
     if (!this.spots.includes(s) || !this.canScrape) return false; if (s.kind === 'corner') { this.tear(s, s.len); this.off(s); return true; }
     this.spots.splice(this.spots.indexOf(s), 1); this.stats.rips++; const { x, y } = s, amt = this.wrench, r = 56 + this.levels.damp * 3, d = this.depthAt(x, y); this.heap = true;
-    this.carve(x, y, r * 1.3, (dx, dy, n) => { const q = Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.35; return q < 1 ? amt * 1.5 * Math.min(1, (1 - q) * 3) : 0; }); this.events.push({ type: 'pop', x, y, r, d }); this.heap = false; return true;
+    this.carve(x, y, r * 1.3, amt * 1.5, (dx, dy, n) => { const q = Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.35; return q < 1 ? Math.min(1, (1 - q) * 3) : 0; }); this.events.push({ type: 'pop', x, y, r, d }); this.heap = false; return true;
   }
   helpers(dt) {
-    const L = this.levels, near = (x, y, r, amt) => { const d = this.depthAt(x, y); if (this.carve(x, y, r * 1.3, (dx, dy, n) => (Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.6 < 1 ? amt : 0))) this.stats.chunks++; return d; }; this.direct = true;
+    const L = this.levels, near = (x, y, r, amt) => { const d = this.depthAt(x, y); if (this.carve(x, y, r * 1.3, amt, (dx, dy, n) => this.broken(Math.sqrt(dx * dx + dy * dy) / r + (n - 1) * 0.6))) this.stats.chunks++; return d; }; this.direct = true;
     this.spots = this.spots.filter(s => s.held || this.depthAt(s.x, s.y) < this.floor); for (const s of this.spots) { s.age += dt; if (s.strain && !s.held) s.strain = Math.max(0, s.strain - dt * 5); } if (this.stats.rips || this.coats > 0.15) this.nextSpot -= dt * (1 + 0.25 * L.damp); if (this.nextSpot <= 0) { this.nextSpot = 32 + Math.random() * 36; if (this.spots.length < 3) this.spawn(); }
     if (L.pecker && (this.pecker.wait -= dt) <= 0) { const p = this.pecker; p.wait = 3.4 / (1 + 0.25 * (L.pecker - 1)); const r = 18 + this.half * 0.3, d = near(p.x, p.y, r, this.power * 3); this.events.push({ type: 'peck', x: p.x, y: p.y, r, d }); if (Math.random() < 0.4) [p.x, p.y] = this.thickest(12, p); }
     if (L.termites) for (let n = L.termites * 9 * dt + Math.random(); n >= 1; n--) near(Math.random() * W, Math.random() * H, 9, this.power * 1.1);
@@ -241,26 +267,35 @@ C.Sim = class Sim {
   tick(dt) {
     if (this.phase === 'release') { this.release(dt); return this.dig(); }
     if (!this.canScrape) return;
-    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.moveCrew(dt); this.helpers(dt); this.dig();
+    this.time += dt; this.cooldown = Math.max(0, this.cooldown - dt); this.moveCrew(dt); this.helpers(dt); this.crumble(); this.dig();
     for (const s of this.splashes) { const step = Math.min(dt, s.left), amt = this.power * (2 + this.levels.strip * C.RATE.splash) * step / 1.7; s.left -= dt;
-      this.carve(s.x, s.y, s.r * 1.2, (dx, dy, n) => { const r = Math.sqrt(dx * dx + dy * dy) / s.r + (n - 1) * 0.5; return r >= 1 ? 0 : amt * n * Math.min(1, (1 - r) * 3); }); }
+      this.carve(s.x, s.y, s.r * 1.2, amt, (dx, dy, n) => { const r = Math.sqrt(dx * dx + dy * dy) / s.r + (n - 1) * 0.5; return r >= 1 ? 0 : Math.min(1, (1 - r) * 3); }); }
     this.splashes = this.splashes.filter(s => s.left > 0);
     if (this.cleared >= CLEAR_AT) { this.phase = 'release'; this.releaseT = 0; this.splashes = []; this.spots = []; this.events.push({ type: 'release' }); }
   }
   release(dt) { // the last scraps lose their grip, weakest first
     this.releaseT += dt; const cut = 1.5 - this.releaseT / RELEASE_TIME; this.direct = true;
-    this.carve(W / 2, H / 2, W, (dx, dy, n) => (n >= cut ? 1e9 : 0)); this.direct = false;
+    this.carve(W / 2, H / 2, W, 1e9, (dx, dy, n) => (n >= cut ? 1 : 0), 'all'); this.direct = false;
     if (this.releaseT < RELEASE_TIME + 0.1) return;
     this.depth.fill(this.floor); this.sum = this.floor * N; this.exposed = N; this.dirty = true;
     this.phase = this.era === C.ERAS.length - 1 ? 'end' : 'reveal'; this.events.push({ type: this.phase });
   }
-  nextEra() { if (this.phase !== 'reveal') return false; this.era++; this.exposed = 0; this.phase = 'scrape'; this.bury(); return true; }
+  nextEra() { if (this.phase !== 'reveal') return false; this.era++; this.exposed = 0; this.spare = 0; this.phase = 'scrape'; this.bury(); return true; }
 
   cost(id) {
     if (id === 'tool') return C.TOOLS[this.tool + 1]?.cost ?? Infinity;
     const u = C.UPGRADES.find(u => u.id === id), l = this.levels[id]; return l >= u.max ? Infinity : u.price ? u.price(l) : Math.round(u.base * u.grow ** l);
   }
   buy(id) { const cost = this.cost(id); if (this.money < cost) return false; this.money -= cost; if (id === 'tool') { this.tool++; this.carry = 0; } else { this.levels[id]++; if (id === 'nose' && this.canScrape) this.hide({ v: this.bill(0.8) }, 0.4 + Math.random() * 0.6); } return true; }
+
+  // Saves from before the wall held its shape. Bring in the needles and the shafts, and keep the same number of coats.
+  settle() {
+    const R = CALM[this.era]; if (!R) return; const e = C.ERAS[this.era], per = (e.z1 - e.z0) / (e.end - this.start), { depth, floor } = this, mean = this.coats, B = 40, w = W / B, h = H / B, big = new Float64Array(w * h); let far = 0;
+    for (let i = 0; i < N; i++) { big[((i / W | 0) / B | 0) * w + (i % W / B | 0)] += depth[i] / B / B; if (Math.abs(depth[i] - mean) * per > 1.3) far++; } if (far < N * 0.01) return;
+    const hold = (v, most) => Math.tanh(v / most) * most, at = (x, y) => big[Math.max(0, Math.min(h - 1, y)) * w + Math.max(0, Math.min(w - 1, x))]; let sum = 0;
+    for (let y = 0; y < H; y++) { const gy = (y + 0.5) / B - 0.5, j = Math.floor(gy), v = gy - j; for (let x = 0; x < W; x++) { const gx = (x + 0.5) / B - 0.5, i = Math.floor(gx), u = gx - i, near = (at(i, j) * (1 - u) + at(i + 1, j) * u) * (1 - v) + (at(i, j + 1) * (1 - u) + at(i + 1, j + 1) * u) * v, k = y * W + x; sum += depth[k] = mean + (hold((near - mean) * per, 0.4) + hold((depth[k] - near) * per * 0.25, R)) / per; } }
+    const off = mean - sum / N; this.sum = 0; this.exposed = 0; for (let i = 0; i < N; i++) { depth[i] = Math.max(this.start, Math.min(floor, depth[i] + off)); this.sum += depth[i]; if (depth[i] >= floor) this.exposed++; } this.dirty = true;
+  }
 
   // Depth as 16 bits within the current era. packing() takes a copy at once, then each call of next() packs a little of the wall, so saving never holds up a frame.
   save() { const p = this.packing(); let r; do r = p.next(); while (!r.done); return r.value; }
@@ -287,6 +322,7 @@ C.Sim = class Sim {
     if (s.v !== 5) this.bucket = Math.min(this.bucket, this.capacity);
     const whole = s.phase !== 'scrape', a = this.start, span = this.floor - a;
     for (let i = 0; i < N; i++) { const b = whole ? 65535 : bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8, d = b === 65535 ? this.floor : a + b / 65535 * span; this.depth[i] = d; this.sum += this.depth[i]; if (b === 65535) this.exposed++; }
+    if (!whole) this.settle();
     if (whole) this.loot = []; else if (Array.isArray(s.loot)) this.loot = s.loot.filter(l => (C.BILLS.includes(l?.v) || C.CURIOS.some(q => q.id === l?.k)) && [l.x, l.y, l.d, l.a].every(Number.isFinite)); else { this.bury(); this.loot = this.loot.filter(l => this.uncovered(l) < 0.3); } // older saves get theirs now
     if (whole) this.phase = this.era === C.ERAS.length - 1 ? 'end' : 'reveal';
   }
