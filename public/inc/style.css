@@ -6,34 +6,40 @@ h1, h2, p, dl, dd { margin: 0; }
 #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 /* readouts are strips of painter's tape */
-#hud { position: fixed; inset: 0; pointer-events: none; user-select: none; -webkit-user-select: none; }
+/* It never leaves the window: main.js makes it smaller when there is no room, and the boxes look at the room that is left, not at the size of the screen */
+#hud { position: fixed; inset: 0; container: hud / size; pointer-events: none; user-select: none; -webkit-user-select: none; }
 #hud > * { position: absolute; }
-#count, #where, #money, #bucket, #can, #force { background: var(--tape); box-shadow: 0 3px 8px #0006; }
+#count, #where, #money, #bucket, #can, #force, #flow { background: var(--tape); box-shadow: 0 3px 8px #0006; }
 #count { left: 22px; top: 20px; padding: 6px 22px 8px 16px; display: flex; align-items: baseline; gap: 10px; clip-path: polygon(0 0, 99% 0, 100% 35%, 98.6% 70%, 100% 100%, .6% 100%, 0 60%); }
 #count strong { font: 700 54px/1 var(--big); font-variant-numeric: tabular-nums; } #count span { font: 600 21px/1 var(--big); }
 #where { left: 22px; top: 98px; width: 290px; padding: 7px 16px 8px; clip-path: polygon(0 0, 100% 0, 98.8% 50%, 100% 100%, 0 100%, .8% 40%); }
 #where p { font-size: 15px; } #year { font: 700 23px/1.1 var(--big); margin-right: 5px; } #era { font: 600 19px/1.1 var(--big); }
 .track { height: 7px; margin: 5px 0 4px; background: #0005; } #bar { height: 100%; background: #fff; }
-#force { left: 22px; top: 176px; padding: 4px 18px 6px 16px; background: #b5422c; clip-path: polygon(0 0, 100% 0, 98.6% 60%, 100% 100%, .5% 100%, 0 55%); font: 600 19px/1.1 var(--big); } #needles { font: 700 32px/1 var(--big); font-variant-numeric: tabular-nums; } #times { margin-left: 8px; font: 700 30px/1 var(--big); color: #ffe14a; }
+#force { left: 22px; top: 176px; padding: 4px 18px 6px 16px; background: #b5422c; clip-path: polygon(0 0, 100% 0, 98.6% 60%, 100% 100%, .5% 100%, 0 55%); font: 600 19px/1.1 var(--big); } #needles { font: 700 32px/1 var(--big); font-variant-numeric: tabular-nums; } #flow { left: 22px; top: 223px; padding: 4px 18px 6px 16px; background: #1f7f8c; clip-path: polygon(0 0, 98.8% 0, 100% 48%, 99% 100%, 0 100%, .6% 40%); font: 600 19px/1.1 var(--big); } #rate { font: 700 26px/1 var(--big); font-variant-numeric: tabular-nums; } #force, #flow { transform-origin: 0 50%; }
+#times { margin-left: 8px; font: 700 30px/1 var(--big); color: #ffe14a; }
 #money { right: 22px; top: 20px; transform-origin: 100% 0; padding: 7px 20px; font: 700 46px/1 var(--big); font-variant-numeric: tabular-nums; clip-path: polygon(1% 0, 100% 0, 99% 55%, 100% 100%, 0 100%, 1.4% 45%); }
-#bucket { left: 22px; bottom: 22px; width: 250px; height: 36px; overflow: hidden; background: #1c3f63; } #fill { height: 100%; background: var(--tape); }
+#bucket { left: 22px; bottom: 22px; transform-origin: 0 100%; width: 250px; height: 36px; overflow: hidden; background: #1c3f63; } #fill { height: 100%; background: var(--tape); }
 #fill-text { position: absolute; inset: 0; padding-left: 14px; font: 600 21px/36px var(--big); } #bucket.full { background: #b3261c; } #bucket.full #fill { background: #d23a2c; }
 #can { left: 22px; bottom: 68px; padding: 3px 14px; font: 600 20px/1.3 var(--big); background: #b52a62; }
 #cross { left: 50%; top: 50%; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px #0009; opacity: .55; transition: transform .1s; } #cross.near { opacity: 1; } #cross.hand { opacity: 1; transform: scale(2.2); background: #ffe27a; }
-#note { left: 50%; top: 22px; transform: translateX(-50%) rotate(-.5deg); width: min(520px, 44vw); padding: 16px 24px 18px; background: var(--card); color: var(--text); box-shadow: 0 12px 34px #000a; font-size: 18px; }
+#note { left: 50%; top: 22px; transform: translateX(-50%) rotate(-.5deg); width: min(520px, 44%); padding: 16px 24px 18px; background: var(--card); color: var(--text); box-shadow: 0 12px 34px #000a; font-size: 18px; }
 #note h2 { font: 700 29px/1.1 var(--big); margin-bottom: 4px; }
 /* Gary */
-#phone { right: 22px; bottom: 22px; width: min(360px, 40vw); padding: 11px 17px 14px; border-radius: 20px 20px 5px 20px; background: #35c759; color: #06240f; box-shadow: 0 10px 28px #0008; font-size: 18px; line-height: 1.32; animation: buzz .42s; }
+#phone { right: 22px; bottom: 22px; width: min(360px, 40%); padding: 11px 17px 14px; border-radius: 20px 20px 5px 20px; background: #35c759; color: #06240f; box-shadow: 0 10px 28px #0008; font-size: 18px; line-height: 1.32; animation: buzz .42s; }
 #from { font: 600 17px/1.2 var(--big); } #text { overflow-wrap: anywhere; }
-@keyframes buzz { 0% { transform: translateY(26px); opacity: 0; } 30% { transform: translate(5px, 0); opacity: 1; } 50% { transform: translateX(-5px); } 70% { transform: translateX(4px); } 85% { transform: translateX(-2px); } }
+@keyframes buzz { 0% { transform: translateY(16px); opacity: 0; } 30% { transform: translate(5px, 0); opacity: 1; } 50% { transform: translateX(-5px); } 70% { transform: translateX(4px); } 85% { transform: translateX(-2px); } }
 #gain { left: 50%; top: 58%; translate: -50% 0; font: 700 62px/1 var(--big); font-variant-numeric: tabular-nums; color: #fff; -webkit-text-stroke: 9px #1d5c3a; paint-order: stroke fill; animation: gain .32s cubic-bezier(.2, 1.7, .4, 1); } #gain.big { font-size: 118px; color: #ffe14a; -webkit-text-stroke: 14px #8c1f45; animation-duration: .55s; } #gain.huge { top: 62%; font-size: 200px; -webkit-text-stroke-width: 22px; animation-duration: .8s; }
 @keyframes gain { from { transform: scale(.3) rotate(-7deg); } }
 @keyframes pulse { 35% { transform: scale(1.14); } } .pulse { animation: pulse .25s; }
 
 /* achievements, and the frame rate */
-#feat { right: 22px; top: 92px; width: min(380px, 40vw); display: flex; gap: 14px; align-items: center; padding: 10px 16px 10px 10px; background: var(--card); color: var(--text); box-shadow: 0 10px 28px #0009; animation: stick .4s; }
+#feat { right: 22px; top: 92px; width: min(380px, 40%); display: flex; gap: 14px; align-items: center; padding: 10px 16px 10px 10px; background: var(--card); color: var(--text); box-shadow: 0 10px 28px #0009; transform-origin: 100% 0; animation: stick .4s; }
 #feat img { width: 64px; height: 64px; flex: none; } #feat strong { font: 700 25px/1.1 var(--big); } #feat p { font-size: 16px; line-height: 1.3; }
-@keyframes stick { 0% { transform: translateX(110%) rotate(5deg); } 70% { transform: translateX(-3%) rotate(-1.5deg); } }
+@keyframes stick { 0% { transform: scale(.2) rotate(8deg); opacity: 0; } 65% { transform: scale(1.03) rotate(-1.5deg); opacity: 1; } }
+@container hud (max-width: 1330px) { #feat { top: 186px; } }
+@container hud (max-width: 1240px) { #note { left: 336px; right: 262px; width: auto; max-width: 520px; transform: rotate(-.5deg); } }
+@container hud (max-width: 900px) { #note { top: 92px; right: 22px; } #feat { top: 290px; } }
+@container hud (max-width: 720px) { #count strong { font-size: 38px; } #count span { font-size: 17px; } #where { top: 80px; width: 230px; } #force { top: 162px; } #flow { top: 209px; } #money { font-size: 34px; } #note { left: 312px; } }
 #fps { left: 50%; bottom: 10px; transform: translateX(-50%); font: 600 17px/1 var(--big); opacity: .8; text-shadow: 0 1px 3px #000; }
 
 /* ---- every screen that is not the game. The selected thing is the focused thing, and gets a strip of tape. */
@@ -78,7 +84,6 @@ h1 { font: 700 clamp(44px, 8.4vh, 84px)/.95 var(--big); } h1.art { width: min(46
 @keyframes roll-on { to { transform: scaleX(1); } } @keyframes roll-off { from { transform: scaleX(1); } to { transform: scaleX(0); } }
 
 .touch { display: none; } @media (hover: none) and (pointer: coarse) { .touch { display: block; font-weight: 600; } }
-@media (max-width: 900px) { #note { top: 190px; width: 90vw; } .pause #totals { position: static; } h1.art { width: 82vw; } .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .set .ctl { width: 230px; } .choice .val { width: 130px; } }
-@media (max-width: 720px) { #count strong { font-size: 38px; } #count span { font-size: 17px; } #where { top: 80px; width: 230px; } #force { top: 162px; } #money { font-size: 34px; } }
+@media (max-width: 900px) { .pause #totals { position: static; } h1.art { width: 82vw; } .grid { grid-template-columns: repeat(6, minmax(0, 1fr)); } .set .ctl { width: 230px; } .choice .val { width: 130px; } }
 @media (max-height: 640px) { #menu { justify-content: flex-start; } }
 @media (prefers-reduced-motion: reduce) { .pulse, #phone, #feat, #gain { animation: none; } }
