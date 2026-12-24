@@ -25,7 +25,7 @@ let playing = false, locked = false, press = false, armed = true, prev = null, p
 const S = settings.v, input = new C.Input(settings), keyName = C.key; C.key = id => (input.pad && { throw: 'the left trigger', radio: 'Y' }[id]) || keyName(id);
 
 // The readouts are as big as you like, but never too big for the window.
-let zoomed = 1; const room4 = () => { zoomed = Math.min(S.hud, innerHeight / 440, innerWidth / 580); $('hud').style.zoom = zoomed; };
+let zoomed = 1; const room4 = () => { const page = document.documentElement; zoomed = Math.min(S.hud, page.clientHeight / 440, page.clientWidth / 580); Object.assign($('hud').style, { width: `${100 / zoomed}%`, height: `${100 / zoomed}%`, transform: `scale(${zoomed})` }); };
 let SHARP = Math.min(devicePixelRatio || 1, 2), density = SHARP, seen = 0, late = 0, warm = 0, good = 0, tries = 0, spent = 0; // density: rendered pixels per screen pixel. It drops when frames are late, and climbs back more slowly each time
 const PACE = 'coats-pace-v1', least = () => Math.min(1, 540 / innerHeight); // never softer than 540 lines. What this computer could manage is remembered, so a slow one starts at the right place
 try { const k = +localStorage.getItem(PACE); if (k > 0 && k < 1) density = Math.max(least(), SHARP * k); } catch { /* storage can be blocked */ }

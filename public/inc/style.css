@@ -7,7 +7,7 @@ h1, h2, p, dl, dd { margin: 0; }
 
 /* readouts are strips of painter's tape */
 /* It never leaves the window: main.js makes it smaller when there is no room, and the boxes look at the room that is left, not at the size of the screen */
-#hud { position: fixed; inset: 0; container: hud / size; pointer-events: none; user-select: none; -webkit-user-select: none; }
+#hud { position: fixed; left: 0; top: 0; width: 100%; height: 100%; transform-origin: 0 0; container: hud / size; pointer-events: none; user-select: none; -webkit-user-select: none; }
 #hud > * { position: absolute; }
 #count, #where, #money, #bucket, #can, #force, #flow { background: var(--tape); box-shadow: 0 3px 8px #0006; }
 #count { left: 22px; top: 20px; padding: 6px 22px 8px 16px; display: flex; align-items: baseline; gap: 10px; clip-path: polygon(0 0, 99% 0, 100% 35%, 98.6% 70%, 100% 100%, .6% 100%, 0 60%); }

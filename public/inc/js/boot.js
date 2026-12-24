@@ -4,6 +4,13 @@
 const C = (globalThis.Coats ??= {}), $ = id => document.getElementById(id);
 C.VERSION = '1.0.0';
 C.quick = /[?&]quick/.test(location.search); // for tests: do not hold the screen up
+// A pinch on a trackpad blows the page up, and then everything at the edges is outside the window. So a pinch does nothing here. If the page is blown up all the same, by a touch screen or from before, the whole game shrinks to the part you can see.
+{
+  const view = globalThis.visualViewport, blown = () => !!view && view.scale > 1.01, stop = e => { if ((e.type !== 'wheel' || e.ctrlKey) && !blown()) e.preventDefault(); };
+  for (const k of ['wheel', 'gesturestart', 'gesturechange']) addEventListener(k, stop, { passive: false });
+  const hold = () => { const page = document.documentElement; Object.assign(document.body.style, blown() ? { position: 'fixed', left: `${view.offsetLeft}px`, top: `${view.offsetTop}px`, width: `${page.clientWidth}px`, height: `${page.clientHeight}px`, transformOrigin: '0 0', transform: `scale(${1 / view.scale})` } : { position: '', left: '', top: '', width: '', height: '', transformOrigin: '', transform: '' }); };
+  if (view) { view.addEventListener('resize', hold); view.addEventListener('scroll', hold); hold(); }
+}
 C.STRATA = ['#e8d9b8', '#d8452e', '#f2a71b', '#1f7f8c', '#2b6fb3', '#7a4fa3', '#e8648f', '#4d8a3a', '#f6e6c4', '#c9541e', '#2a9d9b', '#8c3b22', '#f0c23b', '#33519a', '#b8325a', '#dfe3c8', '#3a6b5a', '#e07a2f'];
 const FILES = ['lib/three.min.js', ...['data', 'story', 'curios', 'covers', 'feats', 'settings', 'input', 'sim', 'lean', 'paint', 'window', 'room', 'decor', 'loot', 'dog', 'tools', 'strips', 'props', 'fx', 'audio', 'menu', 'main'].map(f => `js/${f}.js`)];
 const FONTS = ['400 20px Barlow', '500 20px Barlow', '600 20px Barlow', '700 20px Barlow', '500 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', 'italic 600 20px "Barlow Condensed"', '700 20px Kalam', '400 20px Gelasio', '700 20px Gelasio', 'italic 400 20px Gelasio', '700 20px "Stardos Stencil"'];
