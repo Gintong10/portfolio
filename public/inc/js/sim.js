@@ -59,12 +59,12 @@ C.Sim = class Sim {
   // Deeper is worth more, and so is every new room. Together they are about a third of what you earn, and one in each room is a jackpot.
   bury() {
     const span = this.floor - this.start, r = Math.random; this.loot = [];
-    this.hide = (l, q = r()) => { let tries = 0; do Object.assign(l, { x: 30 + r() * (W - 60), y: 26 + r() * (H - 56), d: this.start + span * (0.05 + q * 0.87), a: (r() - 0.5) * 1.3 }); while (++tries < 40 && this.loot.some(o => Math.hypot(o.x - l.x, (o.y - l.y) * 1.5) < 62)); this.loot.push(l); return l; };
     if (!this.era) { [5, 5, 5, 20, 20, 20, 20, 100, 100].forEach((v, i) => this.hide({ v }, i / 9)); Object.assign(this.loot[0], { x: 285, y: 170, d: 1.1 }); Object.assign(this.loot[1], { x: 400, y: 215, d: 2.2 }); this.hide({ v: 100, big: 1 }, 0.9); } // two easy ones, near where you start
     else { const n = 10 + this.levels.nose * C.RATE.nose; for (let i = 0; i < n; i++) { const q = (i + r()) / n; this.hide({ v: this.bill(q) }, q); } this.hide({ v: this.bill(2.6), big: 1 }, 0.55 + r() * 0.4); }
     if (this.era === C.HUGE.era) this.loot.push({ v: C.HUGE.v, big: 1, huge: 1, x: W / 2 + (r() - 0.5) * 90, y: H / 2 + (r() - 0.5) * 70, d: this.start + span * 0.62, a: (r() - 0.5) * 0.2 });
     for (const q of C.CURIOS) if (q.era === this.era && !this.curios.includes(q.id)) this.hide({ k: q.id });
   }
+  hide(l, q = Math.random()) { const span = this.floor - this.start, r = Math.random; let tries = 0; do Object.assign(l, { x: 30 + r() * (W - 60), y: 26 + r() * (H - 56), d: this.start + span * (0.05 + q * 0.87), a: (r() - 0.5) * 1.3 }); while (++tries < 40 && this.loot.some(o => Math.hypot(o.x - l.x, (o.y - l.y) * 1.5) < 62)); this.loot.push(l); return l; } // q: how deep in this room, 0 to 1
   bill(q) { const v = (this.floor - this.start) * 100 * this.value * 0.038 * (0.3 + 1.4 * q); return C.BILLS.reduce((a, b) => (Math.abs(Math.log(b / v)) < Math.abs(Math.log(a / v)) ? b : a)); } // the nearest real bill
   uncovered(l) { let n = 0; const c = Math.cos(l.a), s = Math.sin(l.a), z = l.k ? C.CURIO : l.huge ? C.HUGE : C.BILL, a = l.huge ? 6 : 3, b = l.huge ? 3 : 1; for (let i = -a; i <= a; i++) for (let j = -b; j <= b; j++) { const u = i / a * z.w * 0.45, v = j / b * z.h * 0.36; if (this.depthAt(l.x + u * c - v * s, l.y + u * s + v * c) >= l.d) n++; } return n / (2 * a + 1) / (2 * b + 1); }
   dig() { for (const l of [...this.loot]) { const open = this.uncovered(l); if (l.huge) { const n = open / 0.62 * 6 | 0; if (n > (l.n | 0) && n < 6) this.events.push({ type: 'peek', n, x: l.x, y: l.y, d: l.d }); l.n = Math.max(n, l.n | 0); } if (open >= 0.62) { this.loot.splice(this.loot.indexOf(l), 1); if (l.k) this.curios.push(l.k); else { this.pay(l.v); this.stats.bills += l.v; if (l.huge) this.stats.huge++; } this.events.push({ type: l.k ? 'curio' : 'found', ...l }); } } }
@@ -221,7 +221,7 @@ C.Sim = class Sim {
   broken(q) { return q >= 1 ? 0 : CALM[this.era] ? Math.min(1, (1 - q) * 3) : 1; } // the edge of a piece that comes off: clean in thin paint, sloping in thick
 
   splash(x, y) { // a thrown can has hit the wall
-    this.stats.cans++; const r = 74 + this.levels.strip * 16; this.splashes.push({ x, y, r, left: 1.7 }); this.events.push({ type: 'splash', x, y, r, d: this.depthAt(x, y) });
+    this.stats.cans++; const r = 74 + this.levels.strip * 16; if (this.canScrape) this.splashes.push({ x, y, r, left: 1.7 }); this.events.push({ type: 'splash', x, y, r, d: this.depthAt(x, y) });
   }
   throwCan() { if (!this.levels.strip || this.cooldown > 0 || !this.canScrape) return false; this.cooldown = this.splashWait; return true; }
 
@@ -339,9 +339,9 @@ C.Sim = class Sim {
   save() { const p = this.packing(); let r; do r = p.next(); while (!r.done); return r.value; }
   packing() {
     const a = this.start, floor = this.floor, span = floor - a, wall = this.depth.slice(), { era, phase, money, earned, bucket, time, levels } = this, PIECE = 24000; // a whole number of letters
-    const rest = JSON.stringify({ v: 7, era, phase, money, earned, bucket, time, tool: this.gear.id, best: this.top.id, vessel: this.vessel.id, levels, loot: this.loot, curios: this.curios, sent: this.sent, stats: this.stats, shifts: this.shifts, signed: this.signed, ink: this.ink });
+    const rest = JSON.stringify({ v: 7, held: 1, era, phase, money, earned, bucket, time, tool: this.gear.id, best: this.top.id, vessel: this.vessel.id, levels, loot: this.loot, curios: this.curios, sent: this.sent, stats: this.stats, shifts: this.shifts, signed: this.signed, ink: this.ink });
     return (function* () { let text = '';
-      for (let at = 0; at < N; at += PIECE) { const q = new Uint16Array(Math.min(PIECE, N - at)); for (let i = 0; i < q.length; i++) { const d = wall[at + i]; q[i] = d >= floor ? 65535 : Math.min(65534, (d - a) / span * 65535); }
+      for (let at = 0; at < N; at += PIECE) { const q = new Uint16Array(Math.min(PIECE, N - at)); for (let i = 0; i < q.length; i++) { const d = wall[at + i]; q[i] = d >= floor ? 65535 : Math.min(65534, Math.round((d - a) / span * 65535)); }
         const bytes = new Uint8Array(q.buffer); let bin = ''; for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); text += btoa(bin); if (at + PIECE < N) yield; }
       return `${rest.slice(0, -1)},"wall":"${text}"}`; })();
   }
@@ -357,12 +357,12 @@ C.Sim = class Sim {
     if (s.v < 7) this.levels.sharp = Math.max(this.levels.sharp, USUAL[this.era] ?? 0);
     for (let l = Math.min(12, s.levels?.peel | 0); l-- > 0;) this.money += Math.round(2400 * 2.5 ** l); // an upgrade that is gone, paid back
     const old = ['thimble', 'egg', 'teacup', 'can', 'bucket', 'bin', 'tub', 'skip', 'pool', 'silo', 'moon', 'box'], was = s.levels?.bucket | 0; this.levels.bucket = Math.max(0, C.BUCKETS.findIndex(b => b.id === (s.vessel ?? (s.v === 3 ? old[was] : old[Math.min(11, 4 + (was >> 1))]))));
-    this.curios = (s.curios ?? []).filter(id => C.CURIOS.some(q => q.id === id)); this.sent = (s.sent ?? []).filter(Number.isInteger); if (s.v < 4) this.sent = C.TEXTS.map((m, i) => (m.c < this.start ? i : -1)).filter(i => i >= 0); for (const k in this.stats) this.stats[k] = +s.stats?.[k] || 0; this.shifts = s.shifts | 0; this.signed = !!s.signed; this.ink = Array.isArray(s.ink) ? s.ink.slice(0, 4000) : [];
+    this.curios = (s.curios ?? []).filter(id => C.CURIOS.some(q => q.id === id)); this.sent = (s.sent ?? []).filter(Number.isInteger); if (s.v < 4) this.sent = C.TEXTS.map((m, i) => (m.c < this.start ? i : -1)).filter(i => i >= 0); for (const k in this.stats) this.stats[k] = +s.stats?.[k] || 0; this.shifts = s.shifts | 0; this.signed = !!s.signed; this.ink = Array.isArray(s.ink) ? s.ink.slice(0, 4000) : []; if (this.ink.length && this.ink.at(-1) !== null) this.ink.push(null, null); // saved with the pen down: the next line starts somewhere else
     if (!(s.v >= 5)) this.bucket = Math.min(this.bucket, this.capacity);
     if (this.fed && this.bucket) { this.pay(this.worth); this.bucket = 0; } // saved while holding the last needle, which is the dog now
-    const whole = s.phase !== 'scrape', a = this.start, span = this.floor - a;
+    const whole = s.phase === 'reveal' || s.phase === 'end', a = this.start, span = this.floor - a;
     for (let i = 0; i < N; i++) { const b = whole ? 65535 : bin.charCodeAt(i * 2) | bin.charCodeAt(i * 2 + 1) << 8, d = b === 65535 ? this.floor : a + b / 65535 * span; this.depth[i] = d; this.sum += this.depth[i]; if (b === 65535) this.exposed++; }
-    if (!whole) this.settle();
+    if (!whole && !s.held) this.settle(); // held: saved by a game in which the wall holds its shape, so it comes back exactly as it was
     if (whole) this.loot = []; else if (Array.isArray(s.loot)) this.loot = s.loot.filter(l => (C.BILLS.includes(l?.v) || C.CURIOS.some(q => q.id === l?.k)) && [l.x, l.y, l.d, l.a].every(Number.isFinite)); else { this.bury(); this.loot = this.loot.filter(l => this.uncovered(l) < 0.3); } // older saves get theirs now
     if (whole) this.phase = this.era === C.ERAS.length - 1 ? 'end' : 'reveal';
   }

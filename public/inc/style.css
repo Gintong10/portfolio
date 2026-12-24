@@ -45,7 +45,7 @@ h1, h2, p, dl, dd { margin: 0; }
 @container hud (max-width: 1220px) { #phone { bottom: 98px; } }
 @container hud (max-width: 1240px) { #note { left: 336px; right: 262px; width: auto; max-width: 520px; transform: rotate(-.5deg); } }
 @container hud (max-width: 900px) { #note { top: 92px; right: 22px; } #feat { top: 290px; } #belt { left: auto; right: 22px; transform: none; align-items: flex-end; } }
-@container hud (max-width: 720px) { #count strong { font-size: 38px; } #count span { font-size: 17px; } #where { top: 80px; width: 230px; } #force { top: 162px; } #money { font-size: 34px; } #note { left: 312px; } }
+@container hud (max-width: 720px) { #count strong { font-size: 38px; } #count span { font-size: 17px; } #where { top: 80px; width: 270px; } #year { font-size: 20px; } #era { font-size: 16px; } #force { top: 162px; } #money { font-size: 34px; } #note { left: 312px; } }
 #fps { left: 50%; top: 4px; transform: translateX(-50%); font: 600 17px/1 var(--big); opacity: .8; text-shadow: 0 1px 3px #000; }
 
 /* ---- every screen that is not the game. The selected thing is the focused thing, and gets a strip of tape. */

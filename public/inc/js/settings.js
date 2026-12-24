@@ -54,7 +54,7 @@ const NAMES = { Space: 'Space', ShiftLeft: 'Left Shift', ShiftRight: 'Right Shif
 C.keyName = code => NAMES[code] ?? code.replace(/^Key|^Digit/, '').replace(/^Numpad/, 'Num ');
 
 C.Settings = class Settings {
-  constructor() { this.v = { ...DEF }; for (const t of C.disk.read('settings')) try { const o = JSON.parse(t); for (const k in DEF) if (typeof o[k] === typeof DEF[k]) this.v[k] = this.tidy(k, o[k]); break; } catch { /* start fresh */ } C.key = id => C.keyName(this.v[`key.${id}`]); }
+  constructor() { this.v = { ...DEF }; for (const t of C.disk.read('settings')) try { const o = JSON.parse(t); for (const k in DEF) if (typeof o[k] === typeof DEF[k]) this.v[k] = this.tidy(k, o[k]); break; } catch { /* start fresh */ } if (!D) this.v.full = false; /* a browser never starts fullscreen: it wants a click first */ C.key = id => C.keyName(this.v[`key.${id}`]); }
   row(id) { for (const t of C.SETTINGS) for (const r of t.rows) if (r.id === id) return r; }
   tidy(id, v) { const r = this.row(id); if (r.type === 'slider') return Math.min(r.max, Math.max(r.min, Number.isFinite(v) ? v : r.def)); if (r.type === 'choice') return r.options.some(o => o[0] === v) ? v : r.def; return v; }
   set(id, v) { v = this.tidy(id, v); if (this.v[id] === v) return; if (id.startsWith('key.')) for (const k in this.v) if (k.startsWith('key.') && k !== id && this.v[k] === v) this.put(k, this.v[id]); this.put(id, v); this.store(); } // a key that is taken swaps over

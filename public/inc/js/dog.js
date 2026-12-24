@@ -54,6 +54,7 @@ C.Dog = class Dog {
   }
 
   eat(rgb, big, secs = 0, heft = 0) { Object.assign(this, { load: null, meal: 0, pet: 0, hold: Math.max(0, secs - 0.3), gulp: 0, heft, puff: Math.max(1, this.puff), act: null, big, miss: Math.random() < 0.25 ? (Math.random() < 0.5 ? -1 : 1) : 0 }); if (rgb) { this.muzzle.color.lerp(new T.Color().setRGB(rgb[0] / 255, rgb[1] / 255, rgb[2] / 255, T.SRGBColorSpace), 0.65); this.fur.color.lerp(this.muzzle.color, 0.08); } }
+  clear() { Object.assign(this, { load: null, meal: 9, hold: 0, gulp: 0, big: false, puff: 0, pet: 0, kick: 0, was: null }); } // nothing in him, and nothing on its way out
   stroke() { this.pet = 1; this.act = null; }
   // Pay up: n pieces, so many a second, after a wait. The last one takes a little longer.
   unload(n, rate, wait) { this.load = { n, rate, sent: 0, t: -wait, full: this.puff }; }
