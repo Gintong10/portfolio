@@ -148,7 +148,7 @@ C.Paint = class Paint {
           vec2 at = vec2((vW.x+${WIDE / 2})/${CELL}, (${TALL}-vW.y)/${CELL}); float raw = (d-e0)/(e1-e0)*bn, w = fwidth(vW.z)*bn/(e1-e0)+1e-4, along = at.x + at.y; vec3 col = avg[k]; // not of raw: that jumps where two rooms meet
           if(w < 1.5) { float b = clamp(wander(raw, bn, at), 0., bn), bi = floor(b), f = b-bi; col = mix(stripe(k, max(bi,1.), at), col, smoothstep(.45,1.5,w));
             col *= 1. - .35*(1.-smoothstep(0.,max(w*1.5,.05),min(f,1.-f)))*(1.-smoothstep(.2,.8,w)); } // farther than that, the coats blur into one colour
-          col *= .93 + .14*pNoise(vec2(along*.09, raw*.6)) ; diffuseColor.rgb = lin(col);`)
+          col *= .93 + .14*pNoise(vec2(along*.09, raw*.6)); col = mix(vec3(dot(col, vec3(.3,.59,.11))), col, .55) * .9; diffuseColor.rgb = lin(col);`) // paler than the wall in front of you, so that you can see where the digging is
         .replace('#include <normal_fragment_maps>', `
           vec3 bump = vec3(pNoise(vec2(along*.05, vW.z*9.)), pNoise(vec2(along*.05+7., vW.z*9.+3.)), pNoise(vec2(along*.05+3., vW.z*14.)))-.5;
           normal = normalize(normal + (viewMatrix*vec4(bump*.28,0.)).xyz);`); };
