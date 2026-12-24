@@ -12,14 +12,14 @@ const tape = name => (asked[name] ??= new Promise((ok, no) => { const s = docume
   return t; }).catch(e => { console.warn('no sound', name, e.message); setTimeout(() => { delete asked[name]; }, 5000); return null; }));
 const drop = name => { delete asked[name]; delete tapes[name]; };
 
-// ---- what each tool sounds like. bed: its texture. vol, low: how loud, and how bright it may get in Hz. motor: it revs up and winds down
+// ---- what each tool sounds like. bed: its texture, if it borrows one. vol, low: how loud, and how bright it may get in Hz. motor: it revs up and winds down
 const TOOL = {
   needle: { vol: 0.3, low: 4200 }, pick: { vol: 0.32, low: 3800 }, fork: { vol: 0.33, low: 3800 }, hand: { vol: 0.34, low: 3400 }, card: { vol: 0.35, low: 3600 }, chisel: { vol: 0.36, low: 3600 }, grater: { vol: 0.36, low: 3400 }, shovel: { vol: 0.42, low: 3000 },
   brush: { vol: 0.36, low: 2600, motor: 1 }, heat: { vol: 0.4, low: 3200 }, sander: { vol: 0.42, low: 2600, motor: 1 }, chainsaw: { vol: 0.44, low: 2200, motor: 1 }, goose: { vol: 0.3, low: 3000 }, blaster: { vol: 0.44, low: 2800 }, mower: { vol: 0.46, low: 2000, motor: 1 },
-  hammer: { vol: 0.34, low: 2200 }, digger: { vol: 0.4, low: 1800, motor: 1 }, ball: { vol: 0.34, low: 2000 }, rex: { vol: 0.44, low: 1600 }, borer: { vol: 0.54, low: 1800, motor: 1 }, train: { vol: 0.44, low: 1900 }, sun: { vol: 0.54, low: 2000 }, hole: { vol: 0.6, low: 1600 }, needle2: { vol: 0.5, low: 2600 },
+  hammer: { vol: 0.34, low: 2200 }, digger: { vol: 0.4, low: 1800, motor: 1 }, ball: { vol: 0.34, low: 2000 }, rex: { vol: 0.44, low: 1600 }, borer: { vol: 0.54, low: 1800, motor: 1 }, train: { vol: 0.44, low: 1900 }, sun: { vol: 0.54, low: 2000 }, hole: { vol: 0.6, low: 1600 }, dog: { vol: 0.3, low: 1500, bed: 'rex' },
 };
 const NICE = i => 12 * Math.floor(i / 5) + [0, 2, 4, 7, 9][((i % 5) + 5) % 5]; // five notes that go with anything, going up. Everything with a pitch is in C, like the radio
-const TUNE = [0, 7, 4, 9, 7, 12, 9, 4, 2, 9, 7, 14, 12, 7, 9, 2]; // what the last needle plays
+const TUNE = [0, 7, 4, 9, 7, 12, 9, 4, 2, 9, 7, 14, 12, 7, 9, 2]; // the coins the dog pays you while he eats play this
 const glide = (p, to, t, tau) => { if (p.tau === tau && Math.abs(p.to - to) <= Math.abs(to) * 0.012) return; p.to = to; p.tau = tau; p.setTargetAtTime(to, t, tau); }; // asked sixty times a second, so small steps are skipped
 
 C.Sound = class Sound {
@@ -65,7 +65,7 @@ C.Sound = class Sound {
   }
   lay(id, next) { // put another texture under the needle
     const ctx = this.ctx, was = this.bed, now = this.bed = { id }; if (was?.src) { was.gain.gain.cancelScheduledValues(ctx.currentTime); was.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.06); was.src.stop(ctx.currentTime + 0.5); }
-    tape(`bed-${id}`).then(k => { if (this.bed !== now || this.ctx !== ctx) return; if (!k) { this.bed = null; return; } Object.assign(now, this.loop(k, this.rest), { pitch: 1, this: 1 }); if (next) tape(`bed-${next}`); if (!this.keep) for (const n in tapes) if (n.startsWith('bed-') && ![`bed-${id}`, `bed-${next}`, 'bed-rip', 'bed-creak'].includes(n)) drop(n); });
+    const on = TOOL[id].bed ?? id; next = next && (TOOL[next].bed ?? next); tape(`bed-${on}`).then(k => { if (this.bed !== now || this.ctx !== ctx) return; if (!k) { this.bed = null; return; } Object.assign(now, this.loop(k, this.rest), { pitch: 1, this: 1 }); if (next) tape(`bed-${next}`); if (!this.keep) for (const n in tapes) if (n.startsWith('bed-') && ![`bed-${on}`, `bed-${next}`, 'bed-rip', 'bed-creak'].includes(n)) drop(n); });
   }
   loop(k, out) { const ctx = this.ctx, src = ctx.createBufferSource(), tone = ctx.createBiquadFilter(), gain = ctx.createGain(), pan = ctx.createStereoPanner(), L = k.about.loop; src.buffer = k.buffer; src.loop = true; src.loopStart = 0.15; src.loopEnd = 0.15 + L; tone.Q.value = 0.3; tone.frequency.value = 2000; gain.gain.value = 0; src.connect(tone).connect(gain).connect(pan).connect(out); src.start(0, 0.15 + Math.random() * L); return { src, tone, gain, pan }; }
 
@@ -75,7 +75,7 @@ C.Sound = class Sound {
     if (id === 'goose') hit('peck', 0.16 + m * 0.6, { rate: 0.86, vary: 0.13, low: 2600 }); else if (id === 'hammer') { hit('jack', 0.12 + m * 0.7, { rate: 1.1, vary: 0.14, secs: 0.13, low: 1500 }); if (this.blows % 2) hit('thump', 0.05 + m * 0.55, { rate: 1.2, vary: 0.1, secs: 0.12 }); }
     else if (id === 'digger') { hit('dig', 0.12 + m * 0.42, { vary: 0.1, low: 2600 }); hit('deep', m * 0.4, { vary: 0.08 }); } else if (id === 'ball') { hit('boom', 0.1 + m * 0.42, { rate: 0.95, vary: 0.1, low: 2400 }); hit('deep', m * 0.42, { vary: 0.08 }); }
     else if (id === 'rex') { hit('chomp', 0.1 + m * 0.42, { rate: 0.86, vary: 0.12, low: 2400 }); hit('thump', m * 0.55, { rate: 0.85, vary: 0.08 }); } else if (id === 'train') { const a = this.blows % 4 === 1 ? 1 : 0.68; hit('chuff', (0.1 + m * 0.36) * a, { rate: a === 1 ? 0.82 : 0.92, vary: 0.05, low: 1700 }); hit('thump', m * 0.34 * a, { rate: 0.95 }); }
-    else if (id === 'needle2') { const n = TUNE[this.blows % TUNE.length]; hit('deep', 0.1 + m * 0.36, { vary: 0.05 }); hit('boom', m * 0.18, { rate: 0.8, low: 1200 }); this.bell(n, 0.11, 0.01, out); this.bell(n + 12, 0.035, 0.09, out); } else { hit('thump', 0.1 + m * 0.5); hit('chunk', m * 0.3, { rate: 0.8, low: 2600 }); }
+    else if (id === 'dog') { hit('chomp', 0.08 + m * 0.24, { rate: 1.22, vary: 0.14, low: 2600 }); hit('thump', m * 0.34, { rate: 0.95, vary: 0.1 }); if (this.blows % 5 === 0) hit('gulp', 0.1 + m * 0.16, { rate: 0.95, vary: 0.1 }); } else { hit('thump', 0.1 + m * 0.5); hit('chunk', m * 0.3, { rate: 0.8, low: 2600 }); }
     if (m > 0.5) for (let i = 0; i < 1 + m * 2; i++) this.play('land', 0.07 + Math.random() * 0.12 * m, { rate: 0.7 + Math.random() * 0.4, when: 0.12 + Math.random() * 0.5, pan: Math.random() - 0.5, low: 2200, out });
   }
   land(k) { this.play('land', (0.08 + k * 0.26) * this.often('land', 0.22), { rate: 1.12 - k * 0.4, vary: 0.14, pan: (Math.random() - 0.5) * 0.9, low: 2600, out: this.rest }); } // a lump hits the floor
@@ -110,6 +110,7 @@ C.Sound = class Sound {
     if (paper) this.play('note', (kind === 'bundle' ? 0.34 : 0.28) * k, { rate: (kind === 'bundle' ? 0.8 : 0.95) + far * 0.3, vary: 0.05, pan: (Math.random() - 0.5) * 0.4 }); if (!paper || this.pays % 2) this.tuned('coin', NICE(Math.round(far * 10)) - 7, (paper ? 0.26 : 0.42) * k); if (kind === 'bundle' && this.pays % 2) this.play('thump', 0.2 * k, { rate: 1.4, vary: 0.1, secs: 0.12 });
     if (last) { const k = this.often('till', 1.5); this.play('till', (0.62 + rank * 0.35) * k, { when: 0.05, vary: 0.02 }); [0, 7, 12, 16, 19].slice(0, 2 + Math.round(rank * 5)).forEach((n, j) => this.key(n, 0.24 * k, 0.07 + j * 0.06)); if (rank > 0.3) this.bell(12, 0.14 * k, 0.3); if (rank > 0.6) { this.bell(19, 0.11 * k, 0.4); this.play('deep', 0.5 * k, { when: 0.05 }); } }
   }
+  tip() { this.tips = (this.tips ?? 0) + 1; this.tuned('coin', TUNE[this.tips % TUNE.length] - 5, 0.15); } // he pays while he eats, one note for every bite
   buy(big) { this.play('till', big ? 0.5 : 0.34, { vary: 0.03 }); (big ? [0, 4, 7, 12] : [7, 12]).forEach((n, i) => this.key(n, 0.24, 0.05 + i * 0.07)); if (big) { this.play('thump', 0.45, { rate: 0.9 }); this.bell(12, 0.13, 0.3); for (const n of [0, 7]) this.tuned('pad4', n, 0.09, 0.05); } }
   fanfare() { this.play('fanfare', 0.75, { vary: 0, when: 0.35 }); }
   feat() { [0, 4, 7, 12].forEach((n, i) => this.key(n, 0.22, i * 0.09)); this.bell(19, 0.12, 0.36); this.bark(0.5); }

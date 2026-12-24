@@ -57,7 +57,7 @@ C.TEXTS = [
   on('hammer', 1, G, 'everyone else in the building has left. nice and quiet for u'),
   on('sun', 1, G, 'why is it daytime in ur room. its 3am'),
   on('hole', 1, G, 'my car is slowly rolling towards ur building'),
-  on('needle2', 1, 'The Needle', 'hello again'),
+  on('dog', 1, G, 'is that dog ok. he looks so happy'),
   on('dale', 1, 'Dale', 'hi its dale. cant make it today'),
   on('dale', 3, 'Dale', 'hi its dale. just seen this'),
   on('dale', 5, 'Dale', 'can someone move my chair 2cm left. back is playing up'),

@@ -24,7 +24,7 @@ C.FEATS = [
   { id: 'MONDAY', name: 'Monday', text: 'Start your second shift.', hidden: true, art: { curio: 'ticket' }, when: s => s.shifts > 0 && s.coats > 0.0004 },
   { id: 'GOOSE', name: 'Honk', text: 'Use the goose.', art: { tool: 'goose' }, when: s => s.gear.id === 'goose' },
   { id: 'HOLE', name: 'For safety', text: 'Put a black hole on a stick.', art: { tool: 'hole' }, when: s => s.gear.id === 'hole' },
-  { id: 'NEEDLE', name: 'Now you are ready', text: 'Get the needle back.', hidden: true, art: { tool: 'needle2' }, when: s => s.gear.id === 'needle2' },
+  { id: 'NEEDLE', name: 'Cut out the middleman', text: 'Hold the dog against the wall.', hidden: true, art: { dog: { tilt: 1.35, zoom: 1.15, collar: '#d8452e' } }, when: s => s.gear.id === 'dog' }, // the id is from when the last tool was a needle
   { id: 'POCKETS', name: 'The whole time', text: 'Find out you have pockets.', hidden: true, art: { cup: 'pockets' }, when: s => s.vessel.id === 'pockets' },
   { id: 'DALE', name: 'Colleague', text: 'Hire Dale.', art: { dale: 1 }, when: s => s.levels.dale > 0 },
   { id: 'DALE_MAX', name: 'Failing upwards', text: 'Promote Dale until there is nowhere left to promote him.', art: { dale: 8 }, when: s => s.levels.dale >= 8 },

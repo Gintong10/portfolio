@@ -3,55 +3,64 @@
 const C = (globalThis.Coats ??= {});
 C.TOTAL = 1_000_000;
 C.W = 640; C.H = 400;          // wall cells
-C.WIDE = 3.6; C.TALL = 2.25;   // metres
+C.WIDE = 3.6; C.TALL = 2.25;   // metres, in the first rooms. It gets wider: see C.fit
 C.CELL = C.WIDE / C.W;
-C.span = 1; C.wide = C.WIDE; C.tall = C.TALL; C.cell = C.CELL; C.spanAt = () => 1;
 
 // Each era runs from the previous `end` to its own `end`, in coats. art: its picture in covers.js.
 // hard: higher makes the era last longer (set with tools/balance.js).
 // paints: [colour, name, pattern] with pattern 0 plain, 1 stripes, 2 dots, 3 diamonds.
 C.ERAS = [
-  { art: 'rental', year: '2026', name: 'The rental', end: 12, hard: 0.548,
+  { art: 'rental', year: '2026', name: 'The rental', end: 12, hard: 0.724,
     paints: [['#e4dfd2','Also White'],['#cfc5b1','Deposit Beige'],['#f3f1ec','Viewing Day White'],['#c4674c','Accent Wall'],['#e9e3d4','Regret White'],['#aeb8b8','Open-Plan Grey'],['#ebe0c4','Magnolia'],['#4f7c84','Other Accent Wall'],['#d9cdb0',"Smoker's Cream"],['#f0ece2','Cover-It White'],['#c9b9a6','Primer, Allegedly']] },
-  { art: 'stay', year: '2019', name: 'The short stay', end: 30, hard: 25.8,
+  { art: 'stay', year: '2019', name: 'The short stay', end: 30, hard: 46.4,
     paints: [['#dfe3e0','Superhost White'],['#9fb3a4','Sage, Obviously'],['#f2e4d8','Oat Milk'],['#2f3437','Chalkboard Wall'],['#d8b9a5','Terracotta But Make It Pale'],['#e8e8e4','Cleaning Fee'],['#b7c7d6','Coastal, Inland'],['#f6efe2','Checkout 10am'],['#c9a38a','Copper Accent'],['#6f7f78','Fern Shadow'],['#ebe7dd','Four Stars']] },
-  { art: 'bedroom', year: '1994', name: "Maya's room", end: 75, hard: 51.8,
+  { art: 'bedroom', year: '1994', name: "Maya's room", end: 75, hard: 146,
     paints: [['#2a9d9b','Dial-Up Teal'],['#f2b08c','Sponged Peach',2],['#7a4fa3','Grape Soda'],['#e8648f','Mall Pink'],['#9fd6c2','Seafoam',1],['#d9e04e','Neon Regret'],['#3f6fb5','Shoulder Pad Blue'],['#f5cfc4','Miami Stripe',1],['#b5839b','Mauve'],['#23303f','Synth Black'],['#eadbc3','Almond']] },
-  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 520,
+  { art: 'studio', year: '1986', name: 'The aerobics studio', end: 180, hard: 1220,
     paints: [['#ff5fa2','Leotard'],['#2ec4d6','Hydration'],['#ffd23f','Headband',1],['#7b4bd1','Lactic Acid'],['#f4f0ff','Towel'],['#ff8a3d','Feel The Burn',3],['#1f2a5c','VHS Blue'],['#5de0a0','Mint Sweat',2],['#e8336d','Knee Injury'],['#c9b8ff','Cool Down'],['#2b2b33','Mirror Tint']] },
-  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 682,
+  { art: 'flowers', year: '1973', name: 'Orange flowers', end: 430, hard: 1280,
     paints: [['#d99a2b','Harvest Gold'],['#77853a','Avocado'],['#c9541e','Burnt Orange',3],['#6b4226','Shag Brown'],['#f0dfb4','Fondue'],['#e0b52f','Mustard',1],['#49b0a8','Diner Turquoise'],['#f0a39c','Milkshake Pink',2],['#a63a22','Station Wagon Red'],['#bfe0cd','Mint Fridge'],['#f3e6cc','New Baby Cream']] },
-  { art: 'victorian', year: '1891', name: 'The house is built', end: 1000, hard: 726,
+  { art: 'victorian', year: '1891', name: 'The house is built', end: 1000, hard: 5440,
     paints: [['#1b1a1d','Mourning Black'],['#6e1f22','Oxblood'],['#e5ddc8','Lead White'],['#1f3f66','Prussian Blue'],['#6a4a35','Mummy Brown'],['#4f9a83','Verdigris'],['#d3b15a','Whale Oil'],['#b0413a','Madder'],['#33519a','Smalt'],['#2c2622','Bone Black'],['#efe4c6','Buttermilk']] },
-  { art: 'master', year: '1503', name: 'The old master', end: 2300, hard: 1700,
+  { art: 'master', year: '1503', name: 'The old master', end: 2300, hard: 15500,
     paints: [['#6b5a3a','Umber'],['#3f5a45','Tuscan Fog'],['#c2a469','Old Varnish'],['#8a3f2a','Sienna, Burnt'],['#2c3a4a','Lapis, Budget'],['#d8c49a','Vellum'],['#50402a','Umber Again'],['#9a7f4f','Patron Gold'],['#38291c','Even More Umber'],['#b56a4a','Blushing Monk'],['#746a4c','Smudge']] },
-  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 5000, hard: 3740,
+  { art: 'manuscript', year: '1340', name: 'The manuscript', end: 5000, hard: 46600,
     paints: [['#2340a0','Monastery Blue'],['#d3a62c','Gold Leaf',2],['#b52a24','Rubric Red'],['#efe2c0','Calfskin'],['#2f6b3a','Dragon'],['#1e1a18','Oak Gall Ink'],['#8b5fa3','Bishop'],['#e8d39a','Margin'],['#6a3b22','Turnip Stew'],['#4a87b8','Peasant Sky'],['#c9b48c','Plague Beige']] },
-  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 7690,
+  { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 130000,
     paints: [['#a83226','Pompeii Red'],['#e9dfc9','Marble Dust'],['#1f1c1b','Basalt'],['#d99a3a','Garum'],['#4f7a86','Bath House'],['#c76b4a','Roof Tile'],['#f3ebd8','Toga'],['#6d2a3f','Tyrian, Expensive'],['#87906a','Olive'],['#b4b0a6','Ash'],['#3a3432','More Ash']] },
-  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 16500,
+  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 271000,
     paints: [['#d9a441','Pharaoh'],['#1f7f8c','Faience'],['#b9502f','Desert Noon'],['#f0dcaa','Papyrus'],['#22418f','Nile At Night'],['#2d2620','Kohl'],['#6fa86a','Reed'],['#e6c069','Sandwich, Sand'],['#8f3a28','Curse'],['#cfd8c4','Bandage'],['#3a5a4a','Crocodile']] },
-  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 39400,
+  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 518000,
     paints: [['#c79a62','Ug'],['#4a3428','Ug, But Darker'],['#efe6cf','Mammoth Tooth'],['#d9552b','Fire, New'],['#2f2724','Fire, Finished'],['#a9c8d6','Glacier, Nearby'],['#8d877a','Rock'],['#b3a68c','Nicer Rock'],['#7a2f3a','Berry, Probably Fine'],['#6d5a3c','Bear, From Behind'],['#1f1a1c','Dark, Scary']] },
-  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 104000,
+  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 1.17e6,
     paints: [['#1d5c63','Deep Water'],['#e0a458','Lion'],['#f2e6cf','Shell'],['#b5442e','Ember'],['#24324f','Night'],['#7fa99b','Lichen'],['#d9785a','Clay Pot'],['#f0c75e','Pollen'],['#5b2a3c','Old Wine'],['#a9c5cf','Ice Age'],['#2b1c17','Cave']] },
-  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 281000,
+  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 2.18e6,
     paints: [['#5f8f3a','Fern'],['#c96f3a','Lava, Lukewarm'],['#3b5d50','Swamp'],['#e8c98a','Amber'],['#7b4a63','Bruised Plum'],['#a4b84a','Slime'],['#53403a','Mud'],['#f0a07a','Meteor Glow'],['#2f4858','Before Whales'],['#d6d2b0','Eggshell, Literally'],['#8c2f2f','Asteroid Tuesday']] },
-  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 722000,
+  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 5.23e6,
     paints: [['#2b7f93','The Sea'],['#e2c48c','Beach, Unused'],['#4f9a83','Gill'],['#f08a5a','Salmon, Early'],['#1d4a63','The Deep End'],['#b7d6c4','Low Tide'],['#8a6a48','First Mud'],['#f3e6c8','Salt'],['#6f8f3a','Kelp'],['#d96a7a','Legs, New'],['#3a4f58','Wet Regret']] },
-  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 1.81e6,
+  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 1.02e7,
     paints: [['#9fb83a','Soup'],['#5e3b66','Thunder'],['#e0c23f','Broth'],['#39705a','Goo'],['#f2efc0','Lightning'],['#7fc29a','One Cell'],['#6fae88','Two Cells'],['#c4562e','Hot Bit'],['#3c2d4a','Sky, Unfinished'],['#c9d98a','Froth'],['#7d6a35','Bottom Of The Pan']] },
-  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 4.17e6,
+  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 2.54e7,
     paints: [['#fffbe6','Far Too Hot'],['#12101f','Nothing'],['#ff5a3c','Something'],['#3f2a8c','Space'],['#ffc83d','More Space'],['#e84fa0','Pink, By Accident'],['#1fb5c9','Hydrogen'],['#f0e9ff','Helium, Squeaky'],['#24407a','Everything'],['#ff9a4a','Everything Else'],['#1a1426','Nothing, Matte']] },
-  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 8.13e6,
+  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 5.4e7,
     paints: [['#0a1cff','Blue Before Blue'],['#ffef3d','First Yellow'],['#ff2e63','Unnamed Pink'],['#00d9c0','Wet Light'],['#2a0a4a','The Dark Bit'],['#ff7a1a','Loud Orange'],['#f7f7ff','Nothing Yet'],['#8c1aff','Impossible Violet'],['#19e36b','Too Green'],['#101014','Before Light'],['#ff9ad5','Soft Alarm']] },
-  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 1.35e7,
+  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 3.26e7,
     paints: [['#c8ccc4','Reception Grey'],['#9db4c0','Hold Music',1],['#e6e2d6','Form 27B'],['#b59f7f','Clipboard'],['#7f8c8d','Carpet Tile'],['#d8d3c3','Someone Coughing'],['#a7b99e','Plastic Plant'],['#f1efe9','Fluorescent'],['#6e7b86','Swivel Chair'],['#cdbf9f','Manila'],['#8d8478','Lukewarm Coffee']] },
 ];
 // Every room is a number of colours thick, and the older the paint, the thicker it went on. Together they say how far you dig, in metres. A stronger tool goes through more colours and more metres with every hit, so the rooms have to get longer.
 // bands: how many visible stripes, a whole number of rounds through the eleven paints, plus the picture. thick: metres in one stripe.
 const ROUNDS = [1, 2, 2, 2, 3, 3, 6, 10, 14, 20, 28, 38, 49, 60, 74, 92, 119, 160], THICK = [0.021, 0.0155, 0.022, 0.024, 0.026, 0.028, 0.0271, 0.0281, 0.029, 0.0299, 0.0318, 0.0337, 0.0356, 0.0374, 0.0393, 0.0412, 0.0431, 0.04676];
 C.measure = () => C.ERAS.forEach((e, i) => { e.start = C.ERAS[i - 1]?.end ?? 0; e.bands = 11 * ROUNDS[i] + 1; e.z0 = C.ERAS[i - 1]?.z1 ?? 0; e.z1 = e.z0 + e.bands * THICK[i]; }); C.measure(); C.ROUNDS = ROUNDS;
+
+// The tunnel gets wider as you go back in time. At the start of some rooms the last few metres give way to the sides and up, and from there on everything is bigger. The floor stays where it is.
+// The wall is always 640 by 400 cells, so in a wider room each cell is bigger, and so is everything a tool cuts. That is why none of this changes how long a room takes.
+// span: how many times as wide as the first room. CUTS: where each wider stretch begins, in metres. It starts before the room does, so that you always stand in front of the whole wall.
+C.SPAN = [1, 1, 1, 1, 1.25, 1.25, 1.5, 1.5, 1.8, 1.8, 2.1, 2.1, 2.4, 2.4, 2.8, 2.8, 3.2, 3.2];
+C.CUTS = [{ era: 0, s: 1, z: 0 }]; C.SPAN.forEach((s, i) => { const was = C.CUTS.at(-1); if (s > was.s) C.CUTS.push({ era: i, s, z: Math.max(was.z + 0.74, C.ERAS[i].z0 - 1.1 - 1.3 * s) }); });
+// How big the wall is now. k: how far a new room has opened up, 0 to 1.
+C.fit = (era, k = 1) => { const was = C.SPAN[Math.max(0, era - 1)]; C.fitted = era; C.span = was + (C.SPAN[era] - was) * k; C.wide = C.WIDE * C.span; C.tall = C.TALL * C.span; C.cell = C.CELL * C.span; }; C.fit(0);
+C.spanAt = deep => { for (let i = C.CUTS.length - 1; i > 0; i--) { const c = C.CUTS[i]; if (c.era <= C.fitted && deep >= c.z) return c.era === C.fitted ? C.span : c.s; } return 1; }; // the same, but for the tunnel at some depth
+C.reach = sim => sim.gear.reach * (1 + (C.span - 1) * 0.35) + C.TALL * (C.span - 1) * 1.15; // the top of a wall seven metres high has to be in reach from the floor
 let near = 0; // Coats to metres. Remembers the last era, since most questions are about the same one.
 C.deep = d => { while (near && d < C.ERAS[near].start) near--; while (near < C.ERAS.length - 1 && d > C.ERAS[near].end) near++; const e = C.ERAS[near]; return e.z0 + (d - e.start) / (e.end - e.start) * (e.z1 - e.z0); };
 C.FINAL = { year: 'The end', name: 'Job application' };
@@ -104,14 +113,15 @@ C.TOOLS = [
   { id: 'train',   name: 'Steam train',   half: 102, power: 382000, swing: 6, reach: 4.14, blurb: 'Only four minutes late', round: true, powered: true, beat: 0.56 },
   { id: 'sun',     name: 'Small sun',     half: 108, power: 830000, swing: 4, reach: 4.37, blurb: 'Wear a hat. Wear several hats', round: true, powered: true },
   { id: 'hole',    name: 'Black hole',    half: 116, power: 1.8e6, swing: 3, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
-  { id: 'needle2', name: 'Needle',        half: 150, power: 6e6,  swing: 6, reach: 5.98, blurb: 'The same needle. You were not ready', round: true, powered: true, beat: 0.85 },
+  { id: 'dog',     name: 'The dog',       half: 150, power: 6e6,  swing: 6, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true, beat: 0.62 }, // he eats straight off the wall, so nothing has to be carried any more
 ];
-const PRICE = [0, 3, 12, 35, 95, 280, 800, 2000, 5500, 14000, 28000, 30000, 78000, 210000, 520000, 1.2e6, 2.2e6, 4.8e6, 8.6e6, 1.5e7, 2.7e7, 5.3e7, 9.5e7, 2.5e8]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
+const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 5500, 14000, 28000, 38000, 85000, 150000, 270000, 600000, 1400000, 4500000, 14e6, 38e6, 95e6, 190e6, 480e6, 1.2e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
 const strength = t => t.half * t.power * (t.teeth ? 0.56 + 0.44 * t.gap : 1);
-C.needles = i => (C.TOOLS[i].id === 'needle2' ? 1 : strength(C.TOOLS[i]) / strength(C.TOOLS[0]));
+C.needles = i => strength(C.TOOLS[i]) / strength(C.TOOLS[0]);
 
 // slow: scraping speed before any coffee, where 1 is a brisk human. swing: what each coffee adds.
-C.RATE = { sharp: 1.25, wide: 0.08, slow: 0.35, swing: 0.15, dealer: 0.15, hose: 0.07, crew: 0.2, splash: 3, dogs: 0.12, hat: 0.05, radio: 0.03, curio: 0.02 };
+// Every level of everything has to be something you notice the moment you are back at the wall. So there are few levels, and each one is a big step.
+C.RATE = { sharp: 1.4, wide: 0.18, slow: 0.35, swing: 0.3, dealer: 1.35, hose: 0.2, crew: 1, splash: 8, dogs: 0.4, hat: 1.2, radio: 0.08, curio: 0.02, brittle: 0.15, damp: 0.6, nose: 4 };
 // How each tool feels. hum: the steady shake while it runs. tick: the nudge at the end of each stroke. hit: the kick of one blow. jolt: how much it rattles in front of you.
 // lump, spark, dust: what flies off besides flakes, for each blow, or for each second if it does not hit. back, turn: how far it winds up before a blow.
 C.FEEL = {
@@ -120,7 +130,7 @@ C.FEEL = {
   goose: { hit: 0.15, jolt: 0.003, lump: 1.6, dust: 0.5, back: 0.05, turn: 0.32 }, blaster: { hum: 0.08, jolt: 0.006, dust: 12, spark: 24, lump: 6 }, mower: { hum: 0.11, jolt: 0.009, lump: 15, dust: 5, spark: 10 },
   hammer: { hit: 0.16, jolt: 0.008, lump: 2, dust: 0.7, spark: 5, back: 0.03, turn: 0 }, digger: { hit: 0.62, lump: 15, dust: 5, back: 0.1, turn: 0.55 }, ball: { hit: 1, lump: 22, dust: 8, back: 0.2, turn: 0.75 },
   rex: { hit: 0.7, lump: 17, dust: 4, back: 0.16, turn: 0.3 }, borer: { hum: 0.17, jolt: 0.009, lump: 32, spark: 60, dust: 9 }, train: { hit: 0.8, jolt: 0.004, lump: 18, dust: 7, spark: 30, back: 0.24, turn: 0 },
-  sun: { hum: 0.12, jolt: 0.002, lump: 24, spark: 110, dust: 8, glow: ['#ffb02e', 1.5] }, hole: { hum: 0.14, jolt: 0.002, lump: 48, dust: 5 }, needle2: { hit: 1.35, lump: 42, dust: 12, spark: 60, back: 0.26, turn: 0.12, glow: ['#cfe8ff', 1.2] },
+  sun: { hum: 0.12, jolt: 0.002, lump: 24, spark: 110, dust: 8, glow: ['#ffb02e', 1.5] }, hole: { hum: 0.14, jolt: 0.002, lump: 48, dust: 5 }, dog: { hit: 1.2, lump: 46, dust: 10, back: 0.2, turn: 0.2 },
 };
 C.widened = (half, l) => { const h = half * (1 + C.RATE.wide * l); return h < 80 ? h : 80 + 95 * (1 - Math.exp((80 - h) / 95)); }; // never the whole wall at once: past this, being stronger means going deeper
 const R = C.RATE, times = n => `${n < 10 ? +n.toFixed(2) : short(n)}x`, size = m => (m < 1 ? `${+(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm` : `${m.toFixed(2)} m`), pct = n => `${Math.round(n * 100)}%`, faster = l => `${+((R.slow + R.swing * l) / R.slow).toFixed(1)}x`;
@@ -151,26 +161,30 @@ C.BILL = { w: 38, h: 16 };
 C.HUGE = { era: 2, v: 50000, w: 380, h: 160 }; // one enormous bill, for when the shovel has stopped being exciting. It pays for the next three tools
 C.BILLS = [1, 5, 20, 100, 500, 1000, 5000, 10000, 50000, 100000, 500000, 1e6, 5e6, 1e7, 5e7, 1e8];
 
-// Every card says what you have and what you will have. label: of what. at: how much of it at a level. say: jokes, one per level, then round again.
+// Every card says what you have and what you will have. label: of what. at: how much of it at a level. say: jokes, one per level, then round again. pet: sold in the pet shop.
+// base, grow, last: what the first level costs, how many times more the second one is, and what the last one costs. In between it climbs faster and faster, so there is always something left to want.
+C.butts = l => 21 - 3 * l; // seconds between two visits from the goat
 const E = min => s => s.earned > min;
 C.UPGRADES = [
-  { id: 'sharp',  name: 'Sharper edge',   base: 30,    grow: 1.95, max: 26, colour: '#c4674c', label: 'Depth', at: l => times(R.sharp ** l), show: E(14), say: ['Licked it', 'Licked it again', 'Do not lick it now', 'Cuts tomatoes', 'Cuts tomato rumours'] },
+  { id: 'sharp',  name: 'Sharper edge',   base: 30,    grow: 3.1, last: 1.5e10, max: 18, colour: '#c4674c', label: 'Depth', at: l => times(R.sharp ** l), show: E(14), say: ['Licked it', 'Licked it again', 'Do not lick it now', 'Cuts tomatoes', 'Cuts tomato rumours'] },
   { id: 'bucket', title: l => C.BUCKETS[l].name, price: l => C.BUCKETS[l + 1].cost, max: C.BUCKETS.length - 1, colour: '#d99a2b', label: 'Flakes it holds', at: l => (l === C.BUCKETS.length - 1 ? 'all of them' : short(C.BUCKETS[l].holds)), show: E(0), say: C.BUCKETS.slice(1).map(b => b.blurb) },
-  { id: 'wide',   name: 'Wider blade',    base: 80,    grow: 2.9,  max: 12, colour: '#2a9d9b', label: 'Width of the cut', at: (l, s) => size(C.widened(s.gear.half, l) * 2 * C.CELL), show: E(90), say: ['Sideways is free', 'More of the same bit', 'Needs its own seat', 'Banned from doorways'] },
-  { id: 'swing',  name: 'Coffee',         base: 2,     grow: 2.9,  max: 16, colour: '#7a5230', label: 'Speed', at: faster, show: E(0), say: ['Decaf', 'Small', 'Regular', 'Large', 'Bucket', 'Intravenous', 'You can see sounds', 'You are the coffee'] },
-  { id: 'brittle',name: 'Brittle paint',  base: 320,   grow: 2.4,  max: 14, colour: '#7a4fa3', label: 'Chance a chunk cracks off', at: l => pct(l * 0.06), show: E(280), say: ['Insulted the paint', 'Told it about 2008', 'Read it the lease', 'Ignored its texts'] },
-  { id: 'crew',   name: 'Scraper bot',    base: 1200,  grow: 2.9,  max: 10, colour: '#3f6fb5', label: 'Bots on the wall', at: l => `${l}`, show: E(1000), say: ['It thinks it is a car', 'They race when you look away', 'They have a union now', 'The union has demands'] },
-  { id: 'dealer', name: 'Dog school',     base: 480,   grow: 2.25, max: 16, colour: '#8c3b22', label: 'A flake pays', at: (l, s) => C.money(s.value * (1 + R.dealer * l) / (1 + R.dealer * s.levels.dealer)), show: E(450), say: ['Failed sitting', 'Failed staying', 'Passed tax law', 'Bit the teacher', 'Became the teacher', 'Honorary doctorate', 'Dishonorary doctorate'] },
-  { id: 'strip',  name: 'Paint stripper', base: 3800,  grow: 2.5,  max: 12, colour: '#e8648f', label: () => `${C.key?.('throw') ?? 'F'} throws it. Passes melted`, at: l => (l ? `${2 + l * R.splash}` : '0'), show: E(3200), say: ['Smells pink', 'Not that kind of stripper', 'Hot sauce, it turns out', 'Label just says no'] },
-  { id: 'hat',    title: l => ['', 'Traffic cone', 'Propeller hat', 'Party hat', 'Hard hat', 'Wizard hat', 'Crown', 'Smaller dog'][l], base: 4200, grow: 3.4, max: 7, colour: '#d1477a', label: 'A flake pays', at: (l, s) => C.money(s.value * (1 + R.hat * l) / (1 + R.hat * s.levels.hat)), show: E(3300), say: ['Found it on a road', 'Does not help him fly', 'It is not his birthday', 'Safety third', 'He knows one spell', 'By divine mistake', 'Also needs a hat'] },
-  { id: 'hose',   name: 'Vacuum hose',    base: 6500,  grow: 2.6,  max: 10, colour: '#49b0a8', label: 'Goes straight to the dog', at: l => pct(l * R.hose), show: E(5500), say: ['He sleeps with it in', 'He thinks it is a snake', 'They are engaged'] },
-  { id: 'dale',   name: 'Dale',           base: 9000, grow: 2.6,  max: 8,  colour: '#b8913d', label: 'Work done', at: () => '0', show: E(7200), say: ['Starts Monday', 'Which Monday, he will not say', 'On his break', 'Back in 5 minutes', 'In a meeting', 'Out of office', 'Cannot be reached', 'We did it, Dale'] },
-  { id: 'damp',   name: 'Damp problem',   base: 14000, grow: 2.6,  max: 9,  colour: '#6f8a86', label: 'Loose corners and bubbles', at: l => times(1 + l * 0.25), show: E(11000), say: ['Gary says it is condensation', 'Gary says open a window', 'Gary says it was always a pond'] },
-  { id: 'pecker', name: 'Woodpecker',     base: 22000, grow: 2.5,  max: 9,  colour: '#a63a22', label: 'Chunks a minute', at: l => (l ? `${Math.round(60 / 3.4 * (1 + 0.25 * (l - 1)))}` : '0'), show: E(17000), say: ['Not wood. Will not listen', 'Has a headache', 'Is the headache'] },
-  { id: 'radio',  title: l => ['', 'Radio', 'Polka channel', 'Late night jazz', 'Laser channel', 'Dog radio'][l], base: 32000, grow: 4, max: 5, colour: '#33519a', label: () => `Speed. ${C.key?.('radio') ?? 'R'} changes channel`, at: l => times(1 + l * R.radio), show: E(25000), say: ['Your call is important to us', 'It cannot be turned down', 'Smooth. Too smooth', 'For driving at night, indoors', 'He requested this one'] },
-  { id: 'dogs',   title: l => ['', 'Another dog', 'Yet another dog', 'Some kind of dog', 'Not a dog'][l], base: 60000, grow: 6, max: 4, colour: '#a9683c', label: 'Extra pay, off the floor', at: l => pct(l * R.dogs), show: E(47000), say: ['Worse than the first one', 'Has seen a ghost, or is one', 'The vet had questions', 'Do not count the legs'] },
-  { id: 'termites', name: 'Termites',     base: 130000, grow: 2.5, max: 8,  colour: '#8f7a4a', label: 'Termites', at: l => (l * 4000).toLocaleString('en-US'), show: E(100000), say: ['Free range', 'They signed a waiver', 'One of them is famous'] },
-  { id: 'nose',   name: 'Dog nose',       base: 260000, grow: 2.7, max: 7,  colour: '#1f7f8c', label: 'Extra bills in every wall', at: l => `${l}`, show: E(200000), say: ['Wet, so it works', 'Can smell a Tuesday', 'Points with his whole face'] },
-  { id: 'goat',   name: 'Goat',           base: 480000, grow: 2.7, max: 7, colour: '#6d6a60', label: 'Hits the wall every', at: l => (l ? `${26 - l * 2}s` : 'never'), show: E(370000), say: ['Definitely a goat', 'The horns are real. Stop asking', 'Will not discuss it', 'Has goat papers'] },
+  { id: 'wide',   name: 'Wider blade',    base: 80,    grow: 7, last: 3e8,    max: 6,  colour: '#2a9d9b', label: 'Width of the cut', at: (l, s) => size(C.widened(s.gear.half, l) * 2 * C.cell), show: E(90), say: ['Sideways is free', 'More of the same bit', 'Needs its own seat', 'Banned from doorways'] },
+  { id: 'swing',  name: 'Coffee',         base: 3,     grow: 7, last: 1e9,    max: 8,  colour: '#7a5230', label: 'Speed', at: faster, show: E(0), say: ['Decaf', 'Small', 'Regular', 'Large', 'Bucket', 'Intravenous', 'You can see sounds', 'You are the coffee'] },
+  { id: 'brittle',name: 'Brittle paint',  base: 320,   grow: 6, last: 2e9,    max: 6,  colour: '#7a4fa3', label: 'Chance a chunk cracks off', at: l => pct(l * R.brittle), show: E(280), say: ['Insulted the paint', 'Told it about 2008', 'Read it the lease', 'Ignored its texts'] },
+  { id: 'crew',   name: 'Scraper bot',    base: 1200,  grow: 4.6, last: 1.5e9,  max: 8,  colour: '#3f6fb5', label: 'Bots on the wall', at: l => `${l}`, show: E(1000), say: ['It thinks it is a car', 'They race when you look away', 'They have a union now', 'The union has demands'] },
+  { id: 'strip',  name: 'Paint stripper', base: 3800,  grow: 6.5, last: 4e8,  max: 6,  colour: '#e8648f', label: () => `${C.key?.('throw') ?? 'F'} throws it. Passes melted`, at: l => (l ? `${4 + l * R.splash}` : '0'), show: E(3200), say: ['Smells pink', 'Not that kind of stripper', 'Hot sauce, it turns out', 'Label just says no'] },
+  { id: 'hose',   name: 'Vacuum hose',    base: 6500,  grow: 9, last: 6e8,    max: 5,  colour: '#49b0a8', label: 'Goes straight to the dog', at: l => pct(l * R.hose), show: E(5500), say: ['He sleeps with it in', 'He thinks it is a snake', 'They are engaged', 'They are on a break', 'Never walk to him again'] },
+  { id: 'dale',   name: 'Dale',           base: 9000,  grow: 3, last: 1e8,    max: 8,  colour: '#b8913d', label: 'Work done', at: () => '0', show: E(7200), say: ['Starts Monday', 'Which Monday, he will not say', 'On his break', 'Back in 5 minutes', 'In a meeting', 'Out of office', 'Cannot be reached', 'We did it, Dale'] },
+  { id: 'damp',   name: 'Damp problem',   base: 14000, grow: 7, last: 3e9,    max: 5,  colour: '#6f8a86', label: 'Loose corners and bubbles', at: l => times(1 + l * R.damp), show: E(11000), say: ['Gary says it is condensation', 'Gary says open a window', 'Gary says it was always a pond'] },
+  { id: 'radio',  title: l => ['', 'Radio', 'Polka channel', 'Late night jazz', 'Laser channel', 'Dog radio'][l], base: 32000, grow: 7, last: 5e9, max: 5, colour: '#33519a', label: () => `Speed. ${C.key?.('radio') ?? 'R'} changes channel`, at: l => times(1 + l * R.radio), show: E(25000), say: ['Your call is important to us', 'It cannot be turned down', 'Smooth. Too smooth', 'For driving at night, indoors', 'He requested this one'] },
+  { id: 'snail',  pet: 1, name: 'Snail',        base: 40,     grow: 5, last: 3e8,   max: 8, colour: '#a06a8c', label: 'Snails on the wall', at: l => `${l}`, show: E(18), say: ['Eats paint. Slowly', 'They are not in a hurry', 'Undefeated since 1340', 'Do not mention the monks'] },
+  { id: 'dealer', pet: 1, name: 'Dog school',   base: 260,    grow: 4, last: 8e9,   max: 10, colour: '#8c3b22', label: 'A flake pays', at: (l, s) => C.money(s.value * R.dealer ** (l - s.levels.dealer)), show: E(200), say: ['Failed sitting', 'Failed staying', 'Passed tax law', 'Bit the teacher', 'Became the teacher', 'Honorary doctorate', 'Dishonorary doctorate'] },
+  { id: 'hat',    pet: 1, title: l => ['', 'Traffic cone', 'Propeller hat', 'Party hat', 'Hard hat', 'Wizard hat', 'Crown', 'Smaller dog'][l], base: 2600, grow: 6, last: 4e9, max: 7, colour: '#d1477a', label: 'A flake pays', at: (l, s) => C.money(s.value * R.hat ** (l - s.levels.hat)), show: E(2100), say: ['Found it on a road', 'Does not help him fly', 'It is not his birthday', 'Safety third', 'He knows one spell', 'By divine mistake', 'Also needs a hat'] },
+  { id: 'pecker', pet: 1, name: 'Woodpecker',   base: 12000,  grow: 6, last: 2e9,   max: 6, colour: '#a63a22', label: 'Woodpeckers', at: l => `${l}`, show: E(9500), say: ['Not wood. Will not listen', 'Has a headache', 'Is the headache', 'They drum in time now'] },
+  { id: 'dogs',   pet: 1, title: l => ['', 'Another dog', 'Yet another dog', 'Some kind of dog', 'Not a dog'][l], base: 60000, grow: 12, last: 6e9, max: 4, colour: '#a9683c', label: 'Extra pay, off the floor', at: l => pct(l * R.dogs), show: E(47000), say: ['Worse than the first one', 'Has seen a ghost, or is one', 'The vet had questions', 'Do not count the legs'] },
+  { id: 'termites', pet: 1, name: 'Termites',   base: 130000, grow: 6, last: 5e9,   max: 5,  colour: '#8f7a4a', label: 'Termites', at: l => (l * 40000).toLocaleString('en-US'), show: E(100000), say: ['Free range', 'They signed a waiver', 'One of them is famous'] },
+  { id: 'nose',   pet: 1, name: 'Dog nose',     base: 260000, grow: 8, last: 3e9,   max: 4,  colour: '#1f7f8c', label: 'Extra bills in every wall', at: l => `${l * R.nose}`, show: E(200000), say: ['Wet, so it works', 'Can smell a Tuesday', 'Points with his whole face'] },
+  { id: 'goat',   pet: 1, name: 'Goat',         base: 480000, grow: 7, last: 8e9,   max: 5,  colour: '#6d6a60', label: 'Hits the wall every', at: l => (l ? `${C.butts(l)}s` : 'never'), show: E(370000), say: ['Definitely a goat', 'The horns are real. Stop asking', 'Will not discuss it', 'Has goat papers'] },
 ];
+for (const u of C.UPGRADES) if (!u.price) { const bend = u.max > 2 ? Math.log(Math.log(u.last / u.base) / Math.log(u.grow)) / Math.log(u.max - 1) : 1; u.price = l => { const n = u.base * u.grow ** (l ** bend); return n < 100 ? Math.round(n) : +n.toPrecision(2); }; }
 }

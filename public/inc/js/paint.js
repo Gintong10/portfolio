@@ -1,13 +1,13 @@
 // The paint: a wall face that sinks as it is scraped, and the tunnel sides that show every layer passed.
 {
-const C = globalThis.Coats, { W, H, WIDE, TALL, CELL } = C, T = THREE, ERA_N = C.ERAS.length;
+const C = globalThis.Coats, { W, H, WIDE, TALL } = C, T = THREE, ERA_N = C.ERAS.length;
 const DIR = new T.Vector3(), BOX = new T.Box3(), VIEW = new T.Frustum(), MAT = new T.Matrix4();
 const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgb = C.ERAS.map(e => e.paints.map(p => hex(p[0])));
 
 const COMMON = `
 #define ERA_N ${ERA_N}
 uniform highp sampler2D depthMap, paints, coverA, coverB;
-uniform float ends[ERA_N], bandN[ERA_N], metres[ERA_N]; uniform vec3 avg[ERA_N]; uniform int era; uniform vec4 goo[4]; uniform float time;
+uniform float ends[ERA_N], bandN[ERA_N], metres[ERA_N], cellM, wideM, tallM; uniform vec3 avg[ERA_N]; uniform int era; uniform vec4 goo[4]; uniform float time;
 float startOf(int k){ return k>0 ? ends[k-1] : 0.; }
 float metresTo(int k){ return k>0 ? metres[k-1] : 0.; }
 float perCoat(int k){ return (metres[k]-metresTo(k))/(ends[k]-startOf(k)); } // metres in one coat of this era
@@ -28,6 +28,9 @@ vec3 stripe(int k, float bi, vec2 p){ int i=int(bi)-1; vec4 c=texelFetch(paints,
   return c.rgb; }
 vec3 lin(vec3 c){ return pow(max(c,0.), vec3(2.2)); }
 `;
+// The tunnel gets wider than the room, so parts of it could be seen from the window, sticking out of the house. From inside the room you may only look in through the hole in the wall.
+const PEEK = `if(cameraPosition.z > 0. && vGo.z < 0.) { vec3 by = mix(cameraPosition, vGo, cameraPosition.z/(cameraPosition.z-vGo.z)); if(abs(by.x) > ${WIDE / 2 + 0.04} || by.y > ${TALL + 0.04}) discard; }`, GO = `\n#ifdef USE_INSTANCING\nvGo = (modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;\n#else\nvGo = (modelMatrix*vec4(transformed,1.)).xyz;\n#endif\n`;
+C.within = m => { m.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGo;').replace('#include <begin_vertex>', '#include <begin_vertex>' + GO); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGo;').replace('#include <map_fragment>', PEEK + '\n#include <map_fragment>'); }; m.customProgramCacheKey = () => 'within'; return m; };
 
 // The wall face is drawn in square tiles, so the ones out of sight can be left out, and each one can use as few triangles as look the same.
 // All of these keep every point along the edge of the tile, so neighbours always meet exactly.
@@ -48,7 +51,7 @@ C.Paint = class Paint {
     this.depth = f(sim.depth, W, H, T.RedFormat, T.FloatType);
     const pal = new Uint8Array(C.ERAS.flatMap(e => e.paints.flatMap(p => [...hex(p[0]), p[2] || 0])));
     this.u = { depthMap: { value: this.depth }, paints: { value: f(pal, 11, ERA_N, T.RGBAFormat, T.UnsignedByteType) }, coverA: { value: null }, coverB: { value: null },
-      ends: { value: C.ERAS.map(e => e.end) }, bandN: { value: C.ERAS.map(e => e.bands) }, metres: { value: C.ERAS.map(e => e.z1) }, era: { value: 0 }, time: { value: 0 }, goo: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
+      ends: { value: C.ERAS.map(e => e.end) }, bandN: { value: C.ERAS.map(e => e.bands) }, metres: { value: C.ERAS.map(e => e.z1) }, era: { value: 0 }, time: { value: 0 }, cellM: { value: C.cell }, wideM: { value: C.wide }, tallM: { value: C.tall }, goo: { value: [0, 1, 2, 3].map(() => new T.Vector4()) },
       avg: { value: rgb.map(r => new T.Vector3(...[0, 1, 2].map(i => (r.reduce((s, c) => s + (c[i] / 255) ** 2.2, 0) / r.length) ** (1 / 2.2)))) } };
     this.covers = []; this.group = new T.Group(); this.group.add(...this.face(), ...this.sides()); this.setEra();
   }
@@ -58,14 +61,17 @@ C.Paint = class Paint {
       const s = document.createElement('canvas'); s.width = 160; s.height = 100; const g = s.getContext('2d', { willReadFrequently: true }); g.drawImage(c, 0, 0, 160, 100); this.covers[i] = { t, small: g.getImageData(0, 0, 160, 100).data }; }
     return this.covers[i];
   }
-  setEra() { // only the picture being scraped and the one underneath are kept
-    const k = this.sim.era; this.u.era.value = k; this.u.coverA.value = this.cover(k).t; this.u.coverB.value = this.cover(k + 1).t;
+  // open: how far a wider room has opened up, 0 to 1
+  setEra(open = 1) { // only the picture being scraped and the one underneath are kept
+    const k = this.sim.era; this.fit(k, open); this.u.era.value = k; this.u.coverA.value = this.cover(k).t; this.u.coverB.value = this.cover(k + 1).t;
     this.covers.forEach((c, i) => { if (c && i !== k && i !== k + 1) { c.t.dispose(); delete this.covers[i]; } });
   }
 
+  fit(era, open) { C.fit(era, open); this.u.cellM.value = C.cell; this.u.wideM.value = C.wide; this.u.tallM.value = C.tall; this.lay(); this.onFit?.(); }
+
   // For the title screen: a pretend tunnel, dug evenly to one depth, away from the real room. pose(null) puts things back.
   pose(coats, x = 60) {
-    this.posed?.forEach(t => t.dispose()); this.posed = null; this.flat = coats ?? undefined; this.group.position.x = coats === null ? 0 : x; if (coats === null) { this.u.depthMap.value = this.depth; this.setEra(); return; }
+    this.posed?.forEach(t => t.dispose()); this.posed = null; this.flat = coats ?? undefined; this.group.position.x = coats === null ? 0 : x; if (coats === null) { this.u.depthMap.value = this.depth; this.setEra(); return; } this.fit(0, 1);
     const d = new Float32Array(W * H); for (let i = 0; i < d.length; i++) d[i] = coats; const t = new T.DataTexture(d, W, H, T.RedFormat, T.FloatType); t.needsUpdate = true; const k = C.ERAS.findIndex(e => e.end > coats), pics = [k, k + 1].map(i => { const c = new T.CanvasTexture(C.drawCover(i)); c.flipY = false; c.anisotropy = 8; c.colorSpace = T.NoColorSpace; return c; });
     this.posed = [t, ...pics]; this.u.depthMap.value = t; this.u.era.value = k; this.u.coverA.value = pics[0]; this.u.coverB.value = pics[1];
   }
@@ -74,11 +80,11 @@ C.Paint = class Paint {
     const pos = new Float32Array((TILE + 1) ** 2 * 3); for (let y = 0, n = 0; y <= TILE; y++) for (let x = 0; x <= TILE; x++, n += 3) { pos[n] = x; pos[n + 1] = y; } const spots = new T.BufferAttribute(pos, 3); // in cells, from the corner of a tile
     const m = new T.MeshStandardMaterial({ roughness: 0.78, side: T.DoubleSide });
     m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\nattribute vec2 tile; varying vec2 vCell;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 0., 1.);')
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${COMMON}\nattribute vec2 tile; varying vec2 vCell; varying vec3 vGo;`).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 0., 1.);')
         .replace('#include <begin_vertex>', `vCell = position.xy + tile; ivec2 at = ivec2(vCell); float sunk = .25*(cell(at)+cell(at-ivec2(1,0))+cell(at-ivec2(0,1))+cell(at-1)); // what smoothDepth comes to on the corner of a cell
-          vec3 transformed = vec3(vCell.x*${CELL}-${WIDE / 2}, ${TALL}-vCell.y*${CELL}, -(metresTo(era) + (sunk-startOf(era))*perCoat(era)));`);
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec2 vCell;`)
-        .replace('#include <map_fragment>', `
+          vec3 transformed = vec3(vCell.x*cellM-wideM*.5, tallM-vCell.y*cellM, -(metresTo(era) + (sunk-startOf(era))*perCoat(era)));${GO}`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec2 vCell; varying vec3 vGo;`)
+        .replace('#include <map_fragment>', `${PEEK}
           vec3 sd = smoothDepth(vCell); float e0 = startOf(era), e1 = ends[era], bn = bandN[era], u = clamp((sd.x-e0)/(e1-e0), 0., 1.), rate = bn/(e1-e0);
           bool under = u > 1.-.35/bn; float b = under ? bn : min(wander(u*bn, bn, vCell), bn-.001), bi = floor(b+1e-4), f = max(b-bi,0.);
           vec2 cuv = vCell/GRID; vec3 picA = texture2D(coverA, cuv).rgb, picB = texture2D(coverB, cuv).rgb, col = under ? picB : bi < 1. ? picA : stripe(era, bi, vCell);
@@ -91,7 +97,7 @@ C.Paint = class Paint {
           for(int i=0;i<4;i++) if(goo[i].w>0.) { float r = length(vCell-goo[i].xy)/max(goo[i].z,1.) + (pNoise(vCell*.09+float(i))-.5)*.5; col = mix(col, vec3(.95,.36,.60)+.25*pNoise(vCell*.25+time*3.), (1.-smoothstep(.85,.95,r))*goo[i].w); }
           diffuseColor.rgb = lin(col);`)
         .replace('#include <normal_fragment_maps>', `
-          vec2 slope = vec2(sd.y,-sd.z)*perCoat(era)/${CELL} + vec2(g.x,-g.y)*thin*.55/(1.+m*.6);
+          vec2 slope = vec2(sd.y,-sd.z)*perCoat(era)/cellM + vec2(g.x,-g.y)*thin*.55/(1.+m*.6);
           slope += (vec2(pNoise(vCell*.8),pNoise(vCell*.8+40.))-.5)*.07;
           normal = normalize((viewMatrix*vec4(normalize(vec3(slope,1.)),0.)).xyz);`); };
     this.levels = SKIP.map(s => { const g = new T.InstancedBufferGeometry(), a = new T.InstancedBufferAttribute(new Float32Array(TILES * 2), 2); a.setUsage(T.DynamicDrawUsage); g.setAttribute('position', spots); g.setAttribute('tile', a); g.setIndex(patch(s)); g.instanceCount = 0; const mesh = new T.Mesh(g, m); mesh.frustumCulled = false; mesh.receiveShadow = true; mesh.renderOrder = 1; return Object.assign(mesh, { list: a, was: new Float32Array(TILES * 2) }); }); // after everything in front of it, so what is hidden costs nothing
@@ -110,12 +116,12 @@ C.Paint = class Paint {
 
   // Before each picture: which tiles can be seen, and how simply each can be drawn. high: how many pixels tall the picture is.
   see(cam, high) {
-    const { sim, levels, near, far, fussy, off } = this, moved = sim.moved, flat = this.flat, k = this.u.era.value, e = C.ERAS[k], each = (e.z1 - e.z0) / (e.end - e.start), left = this.group.position.x - WIDE / 2, S = TILE * CELL, half = S / 2, c = cam.position, f = cam.getWorldDirection(DIR), zoom = high / 2 * cam.projectionMatrix.elements[5], thin = 1 / Math.hypot(1, 1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]), late = performance.now() + 0.7;
+    const { sim, levels, near, far, fussy, off } = this, moved = sim.moved, flat = this.flat, k = this.u.era.value, e = C.ERAS[k], each = (e.z1 - e.z0) / (e.end - e.start), left = this.group.position.x - C.wide / 2, S = TILE * C.cell, half = S / 2, c = cam.position, f = cam.getWorldDirection(DIR), zoom = high / 2 * cam.projectionMatrix.elements[5], thin = 1 / Math.hypot(1, 1 / cam.projectionMatrix.elements[0], 1 / cam.projectionMatrix.elements[5]), late = performance.now() + 0.7;
     VIEW.setFromProjectionMatrix(MAT.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); for (const m of levels) m.count = 0;
     if (flat === undefined) this.mind(each); // things that lie almost flat on the paint need it to be exactly where it is
     for (let i = 0, from = this.turn; i < TILES; i++) {
       const t = (i + from) % TILES, tx = t % ACROSS, ty = t / ACROSS | 0; let slip = flat === undefined ? moved[t] : 0; if (slip === Infinity) { this.measure(t); slip = 0; }
-      const x = left + tx * S, y = TALL - ty * S, z0 = -C.deep(flat ?? near[t]), z1 = -C.deep(flat ?? Math.min(sim.floor, far[t] + slip)); BOX.min.set(x, y - S, z1); BOX.max.set(x + S, y, z0); if (!VIEW.intersectsBox(BOX)) continue;
+      const x = left + tx * S, y = C.tall - ty * S, z0 = -C.deep(flat ?? near[t]), z1 = -C.deep(flat ?? Math.min(sim.floor, far[t] + slip)); BOX.min.set(x, y - S, z1); BOX.max.set(x + S, y, z0); if (!VIEW.intersectsBox(BOX)) continue;
       let use = SKIP.length - 1; if (flat === undefined) {
         const dx = x + half - c.x, dy = y - half - c.y, dz = (z0 + z1) / 2 - c.z, away = Math.max(BOX.distanceToPoint(c) * thin, dx * f.x + dy * f.y + dz * f.z - half * 1.42 - (z0 - z1) / 2, 0.03), may = Math.min(this.blur * away * away / (zoom * (Math.hypot(dx, dy) + half * 1.42)), fussy[t]) / each, pick = more => { let q = SKIP.length - 1; while (q && off[q][t] + more > may) q--; return q; };
         use = pick(slip); if (slip && use < SKIP.length - 1 && performance.now() < late) { this.measure(t); this.turn = (t + 1) % TILES; use = pick(0); } } // it has been scraped since it was measured, so be careful until it is measured again. They take turns
@@ -140,21 +146,30 @@ C.Paint = class Paint {
   sides() { // floor, ceiling and both walls of the tunnel, hidden behind the face until it recedes
     const m = new T.MeshStandardMaterial({ roughness: 0.42 }), LONG = C.deep(C.TOTAL) + 0.6;
     m.onBeforeCompile = s => { Object.assign(s.uniforms, this.u);
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW;`)
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 spot; varying vec2 vSpot; varying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = (modelMatrix*vec4(position,1.)).xyz; vSpot = spot;');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${COMMON}\nvarying vec3 vW; varying vec2 vSpot;`)
         .replace('#include <map_fragment>', `
           float d = max(0., -vW.z), e0 = 0., e1 = metres[0], bn = bandN[0]; int k = 0;
           for(int i=0;i<ERA_N;i++){ e1=metres[i]; bn=bandN[i]; k=i; if(d<e1) break; if(i<ERA_N-1) e0=metres[i]; }
-          vec2 at = vec2((vW.x+${WIDE / 2})/${CELL}, (${TALL}-vW.y)/${CELL}); float raw = (d-e0)/(e1-e0)*bn, w = fwidth(vW.z)*bn/(e1-e0)+1e-4, along = at.x + at.y; vec3 col = avg[k]; // not of raw: that jumps where two rooms meet
+          vec2 at = vSpot; float raw = (d-e0)/(e1-e0)*bn, w = fwidth(vW.z)*bn/(e1-e0)+1e-4, along = at.x + at.y; vec3 col = avg[k]; // not of raw: that jumps where two rooms meet
           if(w < 1.5) { float b = clamp(wander(raw, bn, at), 0., bn), bi = floor(b), f = b-bi; col = mix(stripe(k, max(bi,1.), at), col, smoothstep(.45,1.5,w));
             col *= 1. - .35*(1.-smoothstep(0.,max(w*1.5,.05),min(f,1.-f)))*(1.-smoothstep(.2,.8,w)); } // farther than that, the coats blur into one colour
           col *= .93 + .14*pNoise(vec2(along*.09, raw*.6)); col = mix(vec3(dot(col, vec3(.3,.59,.11))), col, .55) * .9; diffuseColor.rgb = lin(col);`) // paler than the wall in front of you, so that you can see where the digging is
         .replace('#include <normal_fragment_maps>', `
           vec3 bump = vec3(pNoise(vec2(along*.05, vW.z*9.)), pNoise(vec2(along*.05+7., vW.z*9.+3.)), pNoise(vec2(along*.05+3., vW.z*14.)))-.5;
           normal = normalize(normal + (viewMatrix*vec4(bump*.28,0.)).xyz);`); };
-    const make = (w, h, place) => { const p = new T.Mesh(new T.PlaneGeometry(w, h), m); place(p); p.receiveShadow = true; p.renderOrder = 2; return p; };
-    return [make(WIDE, LONG, p => { p.rotation.x = -Math.PI / 2; p.position.set(0, 0, -LONG / 2); }), make(WIDE, LONG, p => { p.rotation.x = Math.PI / 2; p.position.set(0, TALL, -LONG / 2); }),
-      make(LONG, TALL, p => { p.rotation.y = Math.PI / 2; p.position.set(-WIDE / 2, TALL / 2, -LONG / 2); }), make(LONG, TALL, p => { p.rotation.y = -Math.PI / 2; p.position.set(WIDE / 2, TALL / 2, -LONG / 2); })];
+    // Every stretch of the tunnel has a floor, a ceiling and two sides, and where a wider one begins, the step between them: left, right and above. at: which cells of the wall they line up with
+    const plane = at => { const g = new T.PlaneGeometry(1, 1), p = g.attributes.position, a = new Float32Array(8); for (let i = 0; i < 4; i++) a.set(at(p.getX(i), p.getY(i)), i * 2); g.setAttribute('spot', new T.BufferAttribute(a, 2)); const o = new T.Mesh(g, m); o.receiveShadow = true; o.renderOrder = 2; o.visible = false; return o; };
+    this.long = LONG; this.stretches = C.CUTS.map(() => ({ floor: plane(x => [(x + 0.5) * W, H]), top: plane(x => [(x + 0.5) * W, 0]), left: plane((x, y) => [0, (0.5 - y) * H]), right: plane((x, y) => [W, (0.5 - y) * H]), stepL: plane((x, y) => [x * 90, (0.5 - y) * H]), stepR: plane((x, y) => [x * 90 + 300, (0.5 - y) * H]), stepT: plane((x, y) => [(x + 0.5) * W, y * 90]) }));
+    return this.stretches.flatMap(o => Object.values(o));
+  }
+  // Put every stretch where it belongs. For the title there is only the first one.
+  lay() {
+    const { long } = this, open = C.CUTS.filter(c => c.era <= C.fitted), put = (o, w, h, x, y, z, rx, ry) => { o.visible = w > 0.001 && h > 0.001; o.scale.set(w, h, 1); o.position.set(x, y, z); o.rotation.set(rx, ry, 0); }, q = Math.PI / 2;
+    this.stretches?.forEach((o, i) => { const c = open[i]; if (!c) { for (const p of Object.values(o)) p.visible = false; return; }
+      const s = C.spanAt(c.z), was = i ? open[i - 1].s : s, end = open[i + 1]?.z ?? long, len = end - c.z, mid = -(c.z + end) / 2, w = WIDE * s, h = TALL * s;
+      put(o.floor, w, len, 0, 0, mid, -q, 0); put(o.top, w, len, 0, h, mid, q, 0); put(o.left, len, h, -w / 2, h / 2, mid, 0, q); put(o.right, len, h, w / 2, h / 2, mid, 0, -q);
+      const side = (w - WIDE * was) / 2; put(o.stepL, side, h, -(WIDE * was + side) / 2, h / 2, -c.z, 0, Math.PI); put(o.stepR, side, h, (WIDE * was + side) / 2, h / 2, -c.z, 0, Math.PI); put(o.stepT, WIDE * was, h - TALL * was, 0, (h + TALL * was) / 2, -c.z, 0, Math.PI); });
   }
 
   update(dt) {
@@ -178,13 +193,13 @@ C.Paint = class Paint {
 
   // Where a ray meets the paint, in cells plus world position. Null if out of reach.
   hit(o, d, reach) {
-    let last = null;
-    for (let t = 0; t <= reach; t += 0.012) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (z > 0.004) continue;
-      if (Math.abs(x) > WIDE / 2 || y < 0 || y > TALL) return z > -0.02 ? null : last; const cx = (x + WIDE / 2) / CELL, cy = (TALL - y) / CELL; last = null;
+    let last = null; const { wide, tall, cell } = C, step = 0.012 * Math.sqrt(C.span);
+    for (let t = 0; t <= reach; t += step) { const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; if (z > 0.004) continue;
+      const s = C.spanAt(-z); if (Math.abs(x) > WIDE / 2 * s || y < 0 || y > TALL * s) return z > -0.02 ? null : last; const cx = (x + wide / 2) / cell, cy = (tall - y) / cell; last = null;
       if (C.deep(this.sim.depthAt(cx, cy)) <= -z + 0.012) return { cx, cy, dist: t, p: new T.Vector3(x, y, z) }; }
     return null;
   }
-  world(cx, cy, out = new T.Vector3()) { return out.set(cx * CELL - WIDE / 2, TALL - cy * CELL, -C.deep(this.sim.depthAt(cx, cy))); }
+  world(cx, cy, out = new T.Vector3()) { return out.set(cx * C.cell - C.wide / 2, C.tall - cy * C.cell, -C.deep(this.sim.depthAt(cx, cy))); }
   // Is there paint where a body would be? An upright cylinder, checked against every cell it touches, so that nothing thin slips past. A few stray cells do not count.
   blocked(x, z, r, y0, y1, few = 0.0018) {
     if (z - r >= 0) return false; const s = C.spanAt(Math.max(0, -z - r)), w = z > 0 ? Math.sqrt(r * r - z * z) : r; if (Math.abs(x) + w > C.WIDE / 2 * s || y1 > C.TALL * s) return true;
@@ -192,6 +207,6 @@ C.Paint = class Paint {
     for (let i = a; i <= b; i++) { const d = (i + 0.5) * cell - wide / 2 - x, need = Math.sqrt(Math.max(0, r * r - d * d)) - z; if (need <= e.z0) continue; const c = Math.min(e.end, e.start + (need - e.z0) * per) - 1e-6; if (need > e.z1 + 0.001) return true; for (let j = top; j <= low; j += 3) if (sim.depth[j * W + i] < c && ++n > most) return true; }
     return false;
   }
-  solid(x, y, z) { return z < 0 && (Math.abs(x) > WIDE / 2 || y > TALL || -z > C.deep(this.sim.depthAt((x + WIDE / 2) / CELL, (TALL - y) / CELL))); }
+  solid(x, y, z) { const s = z < 0 && C.spanAt(-z); return z < 0 && (Math.abs(x) > WIDE / 2 * s || y > TALL * s || -z > C.deep(this.sim.depthAt((x + C.wide / 2) / C.cell, (C.tall - y) / C.cell))); }
 };
 }

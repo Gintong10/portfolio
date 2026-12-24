@@ -49,7 +49,7 @@ C.Dog = class Dog {
     if (L.horns) { const card = std('#c1935c', 0.95), tape = std('#d9d2bd', 0.9); for (const k of [-1, 1]) { const c = add(h, new T.ConeGeometry(0.024, 0.1, 4), card, k * 0.055, 0.185, 0.01); c.rotation.z = -k * 0.35; box(h, 0.05, 0.012, 0.05, tape, k * 0.045, 0.14, 0.01).rotation.z = -k * 0.35; } for (let i = 0; i < 6; i++) ball(h, 0.02, std('#ffffff', 1), (i % 3 - 1) * 0.018, -0.075 - (i / 3 | 0) * 0.022, 0.1); }
     this.mouth = joint(h, 0, 0, 0.15); this.top = joint(h, 0.004, 0.142, -0.006); this.hats = []; if (L.fly) this.fly = ball(h, 0.0055, black, 0, 0.2, 0);
     this.hit = add(g, new T.BoxGeometry(0.58, 0.86, 0.58), new T.MeshBasicMaterial({ visible: false }), 0, 0.4, 0.02, false); this.hit.receiveShadow = false; this.hit.userData = { id: 'dog' };
-    Object.assign(this, { t: rand(0, 9), meal: 9, pet: 0, hop: 0, puff: 0, wag: 0, idle: 0, glance: 0, was: null, size: 1, act: null, actT: 0, wait: rand(5, 9), leap: 0, dizzy: 0, miss: 0, yaw: 0, roll: 0, hold: 0, gulp: 0, heft: 0, load: null, kick: 0, tip: 0, out: new T.Vector3() }); b.rotation.order = 'YXZ';
+    Object.assign(this, { t: rand(0, 9), meal: 9, pet: 0, hop: 0, puff: 0, wag: 0, idle: 0, glance: 0, was: null, size: 1, act: null, actT: 0, wait: rand(5, 9), leap: 0, dizzy: 0, miss: 0, yaw: 0, roll: 0, hold: 0, gulp: 0, heft: 0, load: null, kick: 0, tip: 0, out: new T.Vector3(), out2: new T.Color() }); b.rotation.order = 'YXZ';
     C.weld(g, [this.body, this.belly, this.legs, this.tail, this.vent, this.tag, this.head, this.jaw, this.tongue, this.flap, this.drool, this.dark, this.eyes, this.eyes.map(e => e.p), this.brow, this.ears, this.mouth, this.top, this.fly, this.hit, fur, lip]);
   }
 
