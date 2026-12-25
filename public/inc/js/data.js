@@ -28,23 +28,23 @@ C.ERAS = [
     paints: [['#2340a0','Monastery Blue'],['#d3a62c','Gold Leaf',2],['#b52a24','Rubric Red'],['#efe2c0','Calfskin'],['#2f6b3a','Dragon'],['#1e1a18','Oak Gall Ink'],['#8b5fa3','Bishop'],['#e8d39a','Margin'],['#6a3b22','Turnip Stew'],['#4a87b8','Peasant Sky'],['#c9b48c','Plague Beige']] },
   { art: 'mosaic', year: '79', name: 'Beware of dog', end: 10000, hard: 5.4e7,
     paints: [['#a83226','Pompeii Red'],['#e9dfc9','Marble Dust'],['#1f1c1b','Basalt'],['#d99a3a','Garum'],['#4f7a86','Bath House'],['#c76b4a','Roof Tile'],['#f3ebd8','Toga'],['#6d2a3f','Tyrian, Expensive'],['#87906a','Olive'],['#b4b0a6','Ash'],['#3a3432','More Ash']] },
-  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 1.6e8,
+  { art: 'tomb', year: '1250 BC', name: 'The tomb', end: 19000, hard: 1.7e8,
     paints: [['#d9a441','Pharaoh'],['#1f7f8c','Faience'],['#b9502f','Desert Noon'],['#f0dcaa','Papyrus'],['#22418f','Nile At Night'],['#2d2620','Kohl'],['#6fa86a','Reed'],['#e6c069','Sandwich, Sand'],['#8f3a28','Curse'],['#cfd8c4','Bandage'],['#3a5a4a','Crocodile']] },
-  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 4.7e8,
+  { art: 'cave', year: '12,000 BC', name: 'The cave', end: 34000, hard: 7.7e8,
     paints: [['#c79a62','Ug'],['#4a3428','Ug, But Darker'],['#efe6cf','Mammoth Tooth'],['#d9552b','Fire, New'],['#2f2724','Fire, Finished'],['#a9c8d6','Glacier, Nearby'],['#8d877a','Rock'],['#b3a68c','Nicer Rock'],['#7a2f3a','Berry, Probably Fine'],['#6d5a3c','Bear, From Behind'],['#1f1a1c','Dark, Scary']] },
-  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 1.06e9,
+  { art: 'hands', year: '40,000 BC', name: 'The hands', end: 58000, hard: 3.9e9,
     paints: [['#1d5c63','Deep Water'],['#e0a458','Lion'],['#f2e6cf','Shell'],['#b5442e','Ember'],['#24324f','Night'],['#7fa99b','Lichen'],['#d9785a','Clay Pot'],['#f0c75e','Pollen'],['#5b2a3c','Old Wine'],['#a9c5cf','Ice Age'],['#2b1c17','Cave']] },
-  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 2.9e9,
+  { art: 'dinosaurs', year: '66 million BC', name: 'The dinosaurs', end: 95000, hard: 1.9e10,
     paints: [['#5f8f3a','Fern'],['#c96f3a','Lava, Lukewarm'],['#3b5d50','Swamp'],['#e8c98a','Amber'],['#7b4a63','Bruised Plum'],['#a4b84a','Slime'],['#53403a','Mud'],['#f0a07a','Meteor Glow'],['#2f4858','Before Whales'],['#d6d2b0','Eggshell, Literally'],['#8c2f2f','Asteroid Tuesday']] },
-  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 6.2e9,
+  { art: 'fish', year: '375 million BC', name: 'The first tenant', end: 150000, hard: 6.7e10,
     paints: [['#2b7f93','The Sea'],['#e2c48c','Beach, Unused'],['#4f9a83','Gill'],['#f08a5a','Salmon, Early'],['#1d4a63','The Deep End'],['#b7d6c4','Low Tide'],['#8a6a48','First Mud'],['#f3e6c8','Salt'],['#6f8f3a','Kelp'],['#d96a7a','Legs, New'],['#3a4f58','Wet Regret']] },
-  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 1.9e10,
+  { art: 'soup', year: '3.5 billion BC', name: 'The soup', end: 230000, hard: 2.5e11,
     paints: [['#9fb83a','Soup'],['#5e3b66','Thunder'],['#e0c23f','Broth'],['#39705a','Goo'],['#f2efc0','Lightning'],['#7fc29a','One Cell'],['#6fae88','Two Cells'],['#c4562e','Hot Bit'],['#3c2d4a','Sky, Unfinished'],['#c9d98a','Froth'],['#7d6a35','Bottom Of The Pan']] },
-  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 3.4e10,
+  { art: 'bang', year: '13.8 billion BC', name: 'The big bang', end: 350000, hard: 1.4e12,
     paints: [['#fffbe6','Far Too Hot'],['#12101f','Nothing'],['#ff5a3c','Something'],['#3f2a8c','Space'],['#ffc83d','More Space'],['#e84fa0','Pink, By Accident'],['#1fb5c9','Hydrogen'],['#f0e9ff','Helium, Squeaky'],['#24407a','Everything'],['#ff9a4a','Everything Else'],['#1a1426','Nothing, Matte']] },
-  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 2.2e11,
+  { art: 'painters', year: 'Before dates', name: 'The painters', end: 560000, hard: 8.6e12,
     paints: [['#0a1cff','Blue Before Blue'],['#ffef3d','First Yellow'],['#ff2e63','Unnamed Pink'],['#00d9c0','Wet Light'],['#2a0a4a','The Dark Bit'],['#ff7a1a','Loud Orange'],['#f7f7ff','Nothing Yet'],['#8c1aff','Impossible Violet'],['#19e36b','Too Green'],['#101014','Before Light'],['#ff9ad5','Soft Alarm']] },
-  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 4e11,
+  { art: 'waiting', year: 'After dates', name: 'The waiting room', end: 1000000, hard: 3.9e13,
     paints: [['#c8ccc4','Reception Grey'],['#9db4c0','Hold Music',1],['#e6e2d6','Form 27B'],['#b59f7f','Clipboard'],['#7f8c8d','Carpet Tile'],['#d8d3c3','Someone Coughing'],['#a7b99e','Plastic Plant'],['#f1efe9','Fluorescent'],['#6e7b86','Swivel Chair'],['#cdbf9f','Manila'],['#8d8478','Lukewarm Coffee']] },
 ];
 // Every room is a number of colours thick, and the older the paint, the thicker it went on. Together they say how far you dig, in metres. A stronger tool goes through more colours and more metres with every hit, so the rooms have to get longer.
@@ -63,7 +63,7 @@ C.spanAt = deep => { for (let i = C.CUTS.length - 1; i > 0; i--) { const c = C.C
 C.reach = sim => sim.gear.reach * (1 + (C.span - 1) * 0.35) + C.TALL * (C.span - 1) * 1.15; // the top of a wall seven metres high has to be in reach from the floor
 let near = 0; // Coats to metres. Remembers the last era, since most questions are about the same one.
 C.deep = d => { while (near && d < C.ERAS[near].start) near--; while (near < C.ERAS.length - 1 && d > C.ERAS[near].end) near++; const e = C.ERAS[near]; return e.z0 + (d - e.start) / (e.end - e.start) * (e.z1 - e.z0); };
-C.HARDEST = 4.6e11; // where the last room ends
+C.HARDEST = 8.5e13; // where the last room ends
 C.FINAL = { year: 'The end', name: 'Job application' };
 
 // Shown when a picture is fully revealed (index = era just finished).
@@ -109,15 +109,22 @@ C.TOOLS = [
   { id: 'mower',   name: 'Lawn mower',    half: 46,  power: 5400, swing: 24, quick: 3.15, reach: 2.76, blurb: 'Walls are just tall lawns', powered: true },
   { id: 'hammer',  name: 'Jackhammer',    half: 54,  power: 8600, swing: 7, quick: 3.25, reach: 2.76, blurb: 'The neighbours have moved out', powered: true, beat: 0.105 },
   { id: 'digger',  name: 'Excavator',     half: 74,  power: 16000, swing: 10, quick: 3.35, reach: 3.33, blurb: 'Street parking only', powered: true, beat: 0.74 },
-  { id: 'ball',    name: 'Wrecking ball', half: 84, power: 35000, swing: 12, quick: 3.45, reach: 3.45, blurb: 'Handheld, technically', round: true, powered: true, beat: 0.78 },
-  { id: 'rex',     name: 'T. rex',        half: 88, power: 78000, swing: 14, quick: 3.55, reach: 3.56, blurb: 'Borrowed from further down', powered: true, beat: 0.54 },
-  { id: 'borer',   name: 'Tunnel borer',  half: 94, power: 172000, swing: 5, quick: 3.65, reach: 3.68, blurb: 'Technically still a scraper', round: true, powered: true },
-  { id: 'train',   name: 'Steam train',   half: 102, power: 382000, swing: 6, quick: 3.75, reach: 4.14, blurb: 'Only four minutes late', round: true, powered: true, beat: 0.44 },
-  { id: 'sun',     name: 'Small sun',     half: 108, power: 830000, swing: 4, quick: 3.85, reach: 4.37, blurb: 'Wear a hat. Wear several hats', round: true, powered: true },
-  { id: 'hole',    name: 'Black hole',    half: 116, power: 1.8e6, swing: 3, quick: 3.95, reach: 5.29, blurb: 'On a stick, for safety', round: true, powered: true },
-  { id: 'dog',     name: 'The dog',       half: 150, power: 6e6,  swing: 6, quick: 4.1, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true, beat: 0.46 }, // he eats straight off the wall, so nothing has to be carried any more
+  { id: 'harvester', name: 'Combine harvester', half: 80, power: 34000, swing: 16, quick: 3.42, reach: 3.4, blurb: 'The paint was ripe', powered: true },
+  { id: 'ball',    name: 'Wrecking ball', half: 84, power: 75000, swing: 12, quick: 3.48, reach: 3.45, blurb: 'Handheld, technically', round: true, powered: true, beat: 0.78 },
+  { id: 'piano',   name: 'Grand piano',   half: 86, power: 167000, swing: 10, quick: 3.54, reach: 3.5, blurb: 'It was going to fall on somebody', powered: true, beat: 0.8 },
+  { id: 'rex',     name: 'T. rex',        half: 88, power: 376000, swing: 14, quick: 3.6, reach: 3.56, blurb: 'Borrowed from further down', powered: true, beat: 0.54 },
+  { id: 'borer',   name: 'Tunnel borer',  half: 94, power: 810000, swing: 5, quick: 3.66, reach: 3.68, blurb: 'Technically still a scraper', round: true, powered: true },
+  { id: 'train',   name: 'Steam train',   half: 98, power: 1.79e6, swing: 6, quick: 3.72, reach: 4.14, blurb: 'Only four minutes late', round: true, powered: true, beat: 0.44 },
+  { id: 'tornado', name: 'Tornado',       half: 102, power: 3.95e6, swing: 26, quick: 3.78, reach: 4.2, blurb: 'He is fine as long as he is on the lead', round: true, powered: true },
+  { id: 'rocket',  name: 'Moon rocket',   half: 104, power: 8.9e6, swing: 6, quick: 3.84, reach: 4.3, blurb: 'You are holding it wrong. Keep going', round: true, powered: true },
+  { id: 'meteor',  name: 'Meteor',        half: 110, power: 1.94e7, swing: 5, quick: 3.9, reach: 4.5, blurb: 'Sorry about the dinosaurs', round: true, powered: true, beat: 0.86 },
+  { id: 'ufo',     name: 'Flying saucer', half: 114, power: 4.3e7, swing: 9, quick: 3.96, reach: 4.9, blurb: 'They only stopped for directions', round: true, powered: true },
+  { id: 'sun',     name: 'Small sun',     half: 116, power: 9.7e7, swing: 4, quick: 4.02, reach: 5.29, blurb: 'Wear a hat. Wear several hats', round: true, powered: true },
+  { id: 'hole',    name: 'Black hole',    half: 120, power: 2.16e8, swing: 3, quick: 4.08, reach: 5.5, blurb: 'On a stick, for safety', round: true, powered: true },
+  { id: 'godly',   name: 'Needle',        half: 140, power: 4.8e8, swing: 6, quick: 4.14, reach: 5.8, blurb: 'The same needle. You were not ready', round: true, powered: true, beat: 0.85 },
+  { id: 'dog',     name: 'The dog',       half: 150, power: 1.2e9, swing: 8, quick: 4.2, reach: 5.98, blurb: 'Why were we carrying it to him', round: true, powered: true }, // he sucks it straight off the wall, so nothing has to be carried any more
 ];
-const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 4500, 11000, 20000, 33000, 64000, 150000, 290000, 850000, 3200000, 9e6, 20e6, 48e6, 130e6, 320e6, 660e6, 1.5e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
+const PRICE = [0, 3, 12, 35, 95, 280, 800, 1500, 4500, 11000, 20000, 33000, 64000, 150000, 290000, 850000, 3.2e6, 6.9e6, 1.2e7, 1.9e7, 2.8e7, 4.7e7, 8.2e7, 1.4e8, 2e8, 2.7e8, 3.9e8, 6.2e8, 1.1e9, 1.9e9, 3.1e9]; C.TOOLS.forEach((t, i) => { t.cost = PRICE[i]; });
 C.SHOVEL = C.TOOLS.findIndex(t => t.id === 'shovel');
 const strength = t => t.half * t.power * (t.teeth ? 0.56 + 0.44 * t.gap : 1);
 C.needles = i => strength(C.TOOLS[i]) / strength(C.TOOLS[0]);
@@ -131,13 +138,16 @@ C.FEEL = {
   needle: {}, pick: {}, fork: {}, hand: {}, card: { tick: 0.03 }, chisel: { tick: 0.06, lump: 0.8 }, grater: { tick: 0.05, dust: 0.5 }, shovel: { tick: 0.12, lump: 2.2, dust: 0.8 },
   brush: { hum: 0.04, jolt: 0.004, spark: 26, dust: 2 }, heat: { jolt: 0.001, lump: 3, dust: 3, glow: ['#ff7a2a', 0.5] }, sander: { hum: 0.07, jolt: 0.005, spark: 20, dust: 8, lump: 1.5 }, chainsaw: { hum: 0.1, jolt: 0.011, spark: 70, dust: 3, lump: 7 },
   goose: { hit: 0.15, jolt: 0.003, lump: 1.6, dust: 0.5, back: 0.05, turn: 0.32 }, blaster: { hum: 0.08, jolt: 0.006, dust: 12, spark: 24, lump: 6 }, mower: { hum: 0.11, jolt: 0.009, lump: 15, dust: 5, spark: 10 },
-  hammer: { hit: 0.16, jolt: 0.008, lump: 2, dust: 0.7, spark: 5, back: 0.03, turn: 0 }, digger: { hit: 0.62, lump: 15, dust: 5, back: 0.1, turn: 0.55 }, ball: { hit: 1, lump: 22, dust: 8, back: 0.2, turn: 0.75 },
-  rex: { hit: 0.7, lump: 17, dust: 4, back: 0.16, turn: 0.3 }, borer: { hum: 0.17, jolt: 0.009, lump: 32, spark: 60, dust: 9 }, train: { hit: 0.8, jolt: 0.004, lump: 18, dust: 7, spark: 30, back: 0.24, turn: 0 },
-  sun: { hum: 0.12, jolt: 0.002, lump: 24, spark: 110, dust: 8, glow: ['#ffb02e', 1.5] }, hole: { hum: 0.14, jolt: 0.002, lump: 48, dust: 5 }, dog: { hit: 1.2, lump: 46, dust: 10, back: 0.2, turn: 0.2 },
+  hammer: { hit: 0.16, jolt: 0.008, lump: 2, dust: 0.7, spark: 5, back: 0.03, turn: 0 }, digger: { hit: 0.62, lump: 15, dust: 5, back: 0.1, turn: 0.55 }, harvester: { hum: 0.13, jolt: 0.008, lump: 20, dust: 9 }, ball: { hit: 1, lump: 22, dust: 8, back: 0.2, turn: 0.75 },
+  piano: { hit: 0.95, lump: 22, dust: 8, back: 0.2, turn: 0.4 },
+  rex: { hit: 0.75, lump: 20, dust: 5, back: 0.16, turn: 0.3 }, borer: { hum: 0.17, jolt: 0.009, lump: 34, spark: 60, dust: 9 }, train: { hit: 0.8, jolt: 0.004, lump: 20, dust: 7, spark: 30, back: 0.24, turn: 0 },
+  tornado: { hum: 0.14, jolt: 0.004, lump: 38, dust: 14 }, rocket: { hum: 0.17, jolt: 0.008, lump: 34, spark: 130, dust: 14, glow: ['#ff9a3a', 1.1] }, meteor: { hit: 1.2, lump: 38, dust: 12, spark: 50, back: 0.1, turn: 0.1, glow: ['#ff7a2a', 1] }, ufo: { hum: 0.1, jolt: 0.001, lump: 42, dust: 4, glow: ['#7dffb0', 0.8] },
+  sun: { hum: 0.13, jolt: 0.002, lump: 36, spark: 110, dust: 8, glow: ['#ffb02e', 1.5] }, hole: { hum: 0.14, jolt: 0.002, lump: 48, dust: 5 }, 
+  godly: { hit: 1.35, lump: 46, dust: 12, spark: 60, back: 0.26, turn: 0.12, glow: ['#fff0b8', 1.2] }, dog: { hum: 0.12, jolt: 0.003, lump: 60, dust: 6 },
 };
 C.widened = (half, l) => { const h = half * (1 + C.RATE.wide * l); return h < 50 ? h : 50 + 62 * (1 - Math.exp((50 - h) / 62)); }; // never the whole wall at once. What does not go into width goes into depth: see power in sim.js
 const R = C.RATE, times = n => `${n < 10 ? +n.toFixed(2) : short(n)}x`, size = m => (m < 1 ? `${+(m * 100).toFixed(m < 0.1 ? 1 : 0)} cm` : `${m.toFixed(2)} m`), pct = n => `${Math.round(n * 100)}%`, faster = l => `${+((R.slow + R.swing * l) / R.slow).toFixed(1)}x`;
-const short = C.short = n => n < 10000 ? Math.floor(n).toLocaleString('en-US') : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0)}k` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e8 ? 2 : 0)}M` : n < 1e12 ? `${(n / 1e9).toFixed(n < 1e11 ? 2 : 0)}B` : `${(n / 1e12).toFixed(2)}T`;
+const short = C.short = n => n < 10000 ? Math.floor(n).toLocaleString('en-US') : n < 1e6 ? `${(n / 1e3).toFixed(n < 1e5 ? 1 : 0)}k` : n < 1e9 ? `${(n / 1e6).toFixed(n < 1e8 ? 2 : 0)}M` : n < 1e12 ? `${(n / 1e9).toFixed(n < 1e11 ? 2 : 0)}B` : n < 1e15 ? `${(n / 1e12).toFixed(n < 1e14 ? 2 : 0)}T` : `${(n / 1e15).toFixed(2)}Q`;
 C.power = n => (n < 9.95 ? `${+n.toFixed(1)}` : short(Math.round(n))); // needle power. Small ones keep a decimal, so that the first coffee shows
 // Small sums keep their cents, because the needle earns in cents.
 C.money = n => `$${n < 10 && Math.abs(n - Math.round(n)) > 0.004 ? n.toFixed(2) : short(n)}`;

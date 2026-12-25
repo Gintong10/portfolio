@@ -79,6 +79,13 @@ C.TEXTS = [
   gary(165000, 'whats that smell. is that soup'),
   gary(238000, 'heard a bang. was that u'),
   on('huge', 1, G, 'if u find a really big bill in there its mine. i wondered where i put that wall'),
+  on('harvester', 1, G, 'harvest festival is cancelled. apparently somebody already did it'),
+  on('piano', 1, 'The Removal Men', 'hi did a piano come past u. we only looked away for a second'),
+  on('tornado', 1, 'Weather Warning', 'A tornado is expected in: your bedroom. Please keep it on a lead'),
+  on('rocket', 1, 'Mission Control', 'Hello. Our rocket went the other way. Is it with you'),
+  on('meteor', 1, 'A Dinosaur', 'oh not again'),
+  on('ufo', 1, 'Unknown planet', 'WE ASKED ONE MAN FOR DIRECTIONS. WE WORK HERE NOW'),
+  on('godly', 1, 'The Needle', 'hello again'),
 ];
 // Which texts are due and not yet sent.
 C.dueText = sim => C.TEXTS.findIndex((m, i) => { if (sim.sent.includes(i)) return false; if (m.c !== undefined) return sim.coats >= m.c; const tool = C.TOOLS.findIndex(t => t.id === m.on); return tool > 0 ? sim.owned >= tool : (sim.stats[m.on] ?? sim.levels[m.on] ?? 0) >= m.n; });

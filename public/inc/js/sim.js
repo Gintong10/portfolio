@@ -206,9 +206,9 @@ C.Sim = class Sim {
   }
   rest(dt = 9) { this.wind = Math.max(this.wind, Math.min(READY, this.wind + (this.beat ? dt / this.beat : 9))); this.path = null; } // not working: it winds up again by itself, so the first hit lands almost as soon as you press. Clicking fast gains nothing
   strike(x, y, half, amt) { // one hit: a crater with a broken edge
-    const id = this.gear.id, d = this.depthAt(x, y), sx = id === 'digger' ? 0.86 : 1, sy = id === 'digger' ? 1.2 : 1, turn = Math.random() * 6.283, r = id === 'goose' ? half * (0.62 + Math.random() * 0.3) : half; if (id === 'goose') amt *= 2;
+    const id = this.gear.id, d = this.depthAt(x, y), [sx, sy] = { digger: [0.86, 1.2], piano: [0.84, 1.24] }[id] ?? [1, 1], turn = Math.random() * 6.283, r = id === 'goose' ? half * (0.62 + Math.random() * 0.3) : half; if (id === 'goose') amt *= 2;
     const removed = this.carve(x, y, r * 1.35, amt, (dx, dy, n) => { const q = Math.sqrt(dx * dx * sx * sx + dy * dy * sy * sy) / r + (n - 1) * 0.34; if (q >= 1.08) return 0; let k = Math.min(1, (1.08 - q) * 2.4);
-      if (id === 'rex') { const a = Math.atan2(dy, dx) * 9 + turn; k *= q > 0.62 ? 0.75 + 0.75 * Math.max(0, Math.sin(a)) : 1; } return k; });
+      if (id === 'rex') { const a = Math.atan2(dy, dx) * 9 + turn; k *= q > 0.62 ? 0.75 + 0.75 * Math.max(0, Math.sin(a)) : 1; } else if (id === 'piano') k *= Math.abs(dx / r * 7 % 1) < 0.2 ? 0.7 : 1.1; else if (id === 'meteor') k *= q > 0.5 ? 0.7 + 0.6 * Math.max(0, Math.sin(Math.atan2(dy, dx) * 11 + turn)) : 1.1; else if (id === 'godly') k *= q < 0.45 ? 1.5 : 0.85; return k; }); // teeth, keys, rays, and one very deep hole
     this.events.push({ type: 'hit', id, x, y, r, d, removed }); return removed;
   }
 

@@ -1,6 +1,6 @@
 // Keys and controllers. main.js asks what is held. The menu gets moves and presses.
 {
-const C = globalThis.Coats, ALSO = { forward: 'ArrowUp', back: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight', run: 'ShiftRight' }; // these always work too
+const C = globalThis.Coats, ALSO = { run: ['ShiftRight'], next: ['ArrowRight', 'ArrowDown'], prev: ['ArrowLeft', 'ArrowUp'] }; // these work too, until you give the key another job. The arrows go along the belt
 // Chrome now and then reports one enormous move while the mouse is locked, often half a window long, and the view would whip round. A hand cannot do that: it speeds up over a few reports.
 // So a move that comes out of nowhere waits for the next one. If the hand really is that fast, the next one agrees and both count. If not, it is thrown away. late: how long the last frame took, because after a slow frame an honest move is longer too.
 C.Steady = class Steady {
@@ -21,7 +21,7 @@ C.Input = class Input {
   constructor(settings) { this.s = settings.v; addEventListener('keydown', e => { this.pad = false; if (!e.repeat) this.keys.add(e.code); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.clear()); addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.pad = false; }); addEventListener('gamepaddisconnected', () => { if (this.pad) this.onLost?.(); this.pad = false; this.move = [0, 0]; this.turn = [0, 0]; }); }
   thumb = new Set(); // what the buttons on a phone hold down
   clear() { this.keys.clear(); this.thumb.clear(); }
-  is(code, id) { return this.s[`key.${id}`] === code || (ALSO[id] === code && !Object.keys(this.s).some(k => k.startsWith('key.') && this.s[k] === code)); }
+  is(code, id) { return this.s[`key.${id}`] === code || (!!ALSO[id]?.includes(code) && !Object.keys(this.s).some(k => k.startsWith('key.') && this.s[k] === code)); }
   down(id) { return this.thumb.has(id) || this.keys.has(this.s[`key.${id}`]) || (this.run && id === 'run') || (ALSO[id] && [...this.keys].some(k => this.is(k, id))); }
   poll(dt, playing) { // press(name) and lift(name) for buttons, nav(x, y) in the menu
     let p = null; for (const q of navigator.getGamepads?.() ?? []) if (q?.connected && q.axes.length >= 4 && q.buttons.length >= 10) { p = q; break; } this.now = p; if (!p) { this.run = false; return; }

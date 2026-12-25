@@ -32,13 +32,13 @@ C.SETTINGS = [
     { id: 'toggle', name: C.touch ? 'Tap once to keep scraping' : 'Click once to keep scraping', ...yes, def: false, note: `${C.touch ? 'Tap' : 'Click'} again to stop. Easier on the hand.` },
     { id: 'buzz', name: 'Vibration', ...yes, def: true, only: () => C.touch && !!navigator.vibrate },
     ...[['Walk', 'Left thumb'], ['Run', 'Push the stick farther'], ['Look and scrape', 'Slide the other thumb'], ['Use, buy, feed', 'Tap it'], ['Rip a corner', 'Take it and pull'], ['Change tool', 'Tap or slide the belt']].map(([name, value], i) => ({ id: `thumb.${i}`, name, type: 'text', value, only: () => C.touch })),
-    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['prev', 'Tool before'], ['next', 'Tool after'], ['radio', 'Change the music'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key', only: () => !C.touch })), { id: 'wheel', name: 'Change tool', type: 'text', value: 'Mouse wheel', only: () => !C.touch },
+    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['prev', 'Tool before'], ['next', 'Tool after'], ['radio', 'Change the music'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key', only: () => !C.touch })), { id: 'wheel', name: 'Change tool', type: 'text', value: 'Mouse wheel or arrow keys', only: () => !C.touch },
   ] },
   { tab: 'Controller', rows: [
     { id: 'padSens', name: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
     { id: 'padInvert', name: 'Invert up and down', ...yes, def: false },
     { id: 'rumble', name: 'Vibration', type: 'slider', min: 0, max: 1, step: 0.1, def: 0.7, show: pct },
-    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Crouch', 'B'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change tool', 'Left and right on the D-pad'], ['Change the music', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
+    ...[['Walk', 'Left stick'], ['Look', 'Right stick'], ['Scrape, feed, buy', 'Right trigger or X'], ['Jump', 'A'], ['Crouch', 'B'], ['Run', 'Left bumper, or click the left stick'], ['Throw paint stripper', 'Left trigger or right bumper'], ['Change tool', 'D-pad'], ['Change the music', 'Y'], ['Pause', 'Menu button']].map(([name, value], i) => ({ id: `pad.${i}`, name, type: 'text', value })),
   ] },
   { tab: 'Game', rows: [
     { id: 'shake', name: 'Screen shake', type: 'slider', min: 0, max: 1, step: 0.1, def: 1, show: pct },

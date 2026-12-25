@@ -12,7 +12,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const BOARD = -0.14, REAR = 1.47; // BOARD: the middle of the price board, along the trolley. REAR: how far the trolley reaches back from its own middle
 C.REAR = REAR;
 C.Room = class Room {
-  constructor(scene) { this.scene = scene; this.blocks = []; this.shell(); this.props(); C.weld(scene); this.trolley = this.makeTrolley(); this.pets = this.makePets(); this.lights(); this.outside = new C.Outside(scene, this.window, ROOM.x); }
+  constructor(scene) { this.scene = scene; this.blocks = []; this.shell(); this.props(); C.weld(scene); this.trolley = this.makeTrolley(); this.pets = this.makePets(); this.showcase(); this.lights(); this.outside = new C.Outside(scene, this.window, ROOM.x); }
 
   shell() {
     const s = this.scene, wall = std('#e6e3da', 0.92, { shadowSide: T.FrontSide }), white = std('#f4efe4', 0.7, { shadowSide: T.FrontSide }), { x: X, z: Z, y: Y } = ROOM, side = X - WIDE / 2;
@@ -47,7 +47,7 @@ C.Room = class Room {
     [['#c4674c', 2.42, 0, 0.32], ['#4f7c84', 2.2, 0, 0.26], ['#d9e04e', 2.32, 0, 0.52], ['#e8648f', 2.34, 0.2, 0.34], ['#2a9d9b', -2.45, 0, 0.3]].forEach(([k, x, y, z]) => can(x, y, z, k)); block(2.32, 0.38, 0.5, 0.5);
     // moving boxes
     const card = t => std('#ffffff', 0.95, { map: picture(256, 256, (g, w, h) => { g.fillStyle = '#b98a58'; g.fillRect(0, 0, w, h); g.fillStyle = '#d9c08f'; g.fillRect(0, 108, w, 34); g.fillStyle = '#3a2513'; g.font = `700 44px ${FONT}`; g.textAlign = 'center'; g.fillText(t, w / 2, 84); }) });
-    box(s, 0.52, 0.44, 0.44, card('KITCHEN'), 2.3, 0.22, 4.7).rotation.y = 0.15; box(s, 0.42, 0.36, 0.4, card('MISC'), 2.32, 0.62, 4.72).rotation.y = -0.2; box(s, 0.46, 0.4, 0.42, card('MISC 2'), 2.28, 0.2, 4.12).rotation.y = -0.1; block(2.3, 4.45, 0.7, 1.1);
+    box(s, 0.52, 0.44, 0.44, card('KITCHEN'), 2.36, 0.22, 5.08).rotation.y = 0.1; box(s, 0.46, 0.4, 0.42, card('MISC 2'), 2.37, 0.64, 5.1).rotation.y = -0.14; box(s, 0.42, 0.36, 0.4, card('MISC'), 2.35, 1.02, 5.09).rotation.y = 0.2; block(2.36, 5.09, 0.6, 0.56);
     // radiator
     const rad = std('#e6e0d2', 0.5); for (let i = 0; i < 11; i++) box(s, 0.09, 0.56, 0.075, rad, 2.6, 0.38, 1.45 + i * 0.1); block(2.6, 1.95, 0.25, 1.2);
     C.decorate(s, this.blocks);
@@ -116,6 +116,12 @@ C.Room = class Room {
     this.petBlock = { x: 0, z: 0, w: 0, d: 0 }; this.blocks.push(this.petBlock); return C.weld(t, [own, tank, f]);
   }
 
+  // The glass case. It stands by the window until the tunnel is long enough, and then behind the pet shop.
+  showcase() { this.cabinet = new C.Cabinet(this.scene); const g = this.cabinet.g, { wide, deep } = this.cabinet; g.rotation.y = -Math.PI / 2; g.position.set(ROOM.x - deep / 2 - 0.03, 0, 4.03); this.caseHome = g.position.clone(); this.deeper = false; this.caseWait = 0; this.caseBlock = { x: 0, z: 0, w: deep / 2 + 0.03, d: wide / 2 + 0.03 }; this.blocks.push(this.caseBlock); }
+  behind(z = this.pets.position.z) { return z + 1.79; } // where the case goes when the pet shop is at z
+  carry() { const g = this.cabinet.g.position; this.deeper = true; g.z = this.behind(); g.x = this.beside(g.z); }
+  beside(z) { return this.lane(z, 0.7) - this.off(z) - 0.02; }
+
   sign(m) { // stencilled on the tunnel wall, one a metre at first
     const say = { 3: 'mind the dog', 7: 'still paint', 12: 'nice', 20: 'who did this', 40: 'warmer', 70: 'halfway lol', 100: 'hello?', 150: 'ok NOW halfway', 200: 'keep going', 250: 'why', 299: 'shh' }[m], t = picture(512, 320, (g, w, h) => { g.fillStyle = '#fff8ea'; g.textAlign = 'center'; g.font = '700 200px "Stardos Stencil", serif'; g.fillText(`${m} m`, w / 2 + 12, 196); g.fillRect(6, 18, 12, h - 36); if (say) { g.font = '700 58px Kalam, cursive'; g.fillText(say, w / 2 + 12, 284); } g.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 260; i++) { g.globalAlpha = rand(0.1, 0.7); g.beginPath(); g.arc(rand(0, w), rand(0, h), rand(0.6, 3.4), 0, 7); g.fill(); } });
     const o = add(this.scene, new T.PlaneGeometry(0.56, 0.35), std('#ffffff', 0.9, { map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), 0, 0, 0, false); C.within(o.material); o.rotation.y = Math.PI / 2; this.hang(o, m); return o; }
@@ -137,6 +143,7 @@ C.Room = class Room {
     for (const c of this.cards) { this.drawCard(c, sim, hover === c); const z = c.userData.z + (hover === c ? 0.03 : 0); c.position.z += (z - c.position.z) * Math.min(1, dt * 16); }
     this.dog.update(dt, sim, eye, hover === this.dog.hit); this.outside.update(dt, sim, eye);
     this.dog.g.visible = !sim.fed || !!this.dog.load; this.away.visible = !this.dog.g.visible; this.t = (this.t ?? 0) + dt; this.fish.rotation.y = Math.sin(this.t * 0.7) * 1.4 + Math.sin(this.t * 0.31) * 1.2; this.fish.position.set(Math.sin(this.fish.rotation.y) * 0.035, 0.108 + Math.sin(this.t * 1.3) * 0.012, Math.cos(this.fish.rotation.y) * 0.035); this.fish.rotation.z = Math.sin(this.t * 6) * 0.06;
+    { const g = this.cabinet.g.position, d = Math.hypot(eye.x - g.x, eye.z - g.z); this.cabinet.update(dt, sim, d < 5.5 && (!this.sees || this.sees(g))); }
     this.check = (this.check ?? 0) - dt; if (this.check <= 0) { this.check = 0.3; this.measure(sim); }
     const n = Math.max(0, Math.floor(((this.clear ?? 0) - 1.15) / 2) + 1); for (const f of this.frames) f.count = Math.min(f.instanceMatrix.count, n * (f.per ?? 1)); for (const g of this.signs) { if (!g.mesh && this.clear > g.m + 0.12) g.mesh = this.sign(g.m); if (g.mesh) g.mesh.visible = this.clear > g.m + 0.12; }
     // Both shops roll forward once the tunnel is clear, one along each side.
@@ -145,15 +152,17 @@ C.Room = class Room {
     else { if (p.x < -1.6 && p.z > 1.7) p.x = Math.min(-1.52, p.x + dt * 1.2); // clear the door jamb first
       else if (Math.abs(goal - p.z) > 0.02) { roll(p); this.moving = true; } if (p.z < 1.7) { const x = this.off(p.z) - this.lane(p.z, REAR); p.x += Math.max(-dt, Math.min(dt * 3, x - p.x)); }
       const q = this.pets.position; if (!this.inside) { this.petWait += dt; if (this.petWait > 30 || (this.sees && !this.sees(q) && !this.sees(this.spot.set(1.5, 0, goal)) && Math.hypot(eye.x - 1.5, eye.z - goal) > 1.6)) this.enter(); } // it does not like to be watched
-      else { const x = this.lane(q.z, 0.95) - this.off(q.z); if (Math.abs(goal - q.z) > 0.02 && !(Math.abs(eye.x - q.x) < 0.6 && eye.z < q.z && eye.z > q.z - 1.9)) roll(q); q.x += Math.max(-dt * 3, Math.min(dt, x - q.x)); } }
-    const q = this.pets.position, b = this.petBlock; if (this.inside) Object.assign(b, { x: q.x, z: q.z - 0.175, w: 0.22, d: 1.125 }); else Object.assign(b, { x: q.x + 0.175, z: q.z, w: 1.125, d: 0.22 });
+      else { const x = this.lane(q.z, 0.95) - this.off(q.z); if (Math.abs(goal - q.z) > 0.02 && !(Math.abs(eye.x - q.x) < 0.6 && eye.z < q.z && eye.z > q.z - 1.9)) roll(q); q.x += Math.max(-dt * 3, Math.min(dt, x - q.x)); }
+      const g = this.cabinet.g.position, to = this.behind(), far = to - g.z; if (!this.deeper) { if (this.inside && to < -1 && Math.abs(goal - q.z) < 0.1) { this.caseWait += dt; const x = this.beside(to); if (this.caseWait > 30 || (this.sees && !this.sees(g) && !this.sees(this.spot.set(x, 0, to)) && Math.hypot(eye.x - x, eye.z - to) > 1.3)) this.carry(); } }
+      else { if (Math.abs(far) > 0.02 && !(Math.abs(eye.x - g.x) < 0.6 && eye.z < g.z && eye.z > g.z - 1.5)) g.z += Math.sign(far) * Math.min(Math.abs(far), dt * Math.max(2.4, Math.abs(far))); g.x += Math.max(-dt * 3, Math.min(dt, this.beside(g.z) - g.x)); } }
+    const q = this.pets.position, b = this.petBlock; if (this.inside) Object.assign(b, { x: q.x, z: q.z - 0.175, w: 0.22, d: 1.125 }); else Object.assign(b, { x: q.x + 0.175, z: q.z, w: 1.125, d: 0.22 }); this.caseBlock.x = this.cabinet.g.position.x; this.caseBlock.z = this.cabinet.g.position.z;
   }
   spot = new T.Vector3();
   lane(z, back) { return WIDE / 2 * C.spanAt(Math.max(0, -z - back)); } // from the middle to the side of the tunnel, for something that reaches this far back
   off(z) { return 0.14 + 0.14 * C.spanAt(-z) ** 0.6; } // how far a shop stands from the side: the posts get thicker as the tunnel gets wider
   measure(sim) { let least = Infinity, all = Infinity; for (let y = 6; y < C.H; y += 24) for (let x = 6; x < C.W; x += 24) { const d = sim.depth[y * C.W + x]; if (d < all) all = d; if (x < 150 && d < least) least = d; } const free = C.deep(least); this.clear = C.deep(all); this.goal = free > 5.2 ? -(free - 3.3 - (C.span - 1) * 0.9) : null; }
   enter() { this.inside = true; const q = this.pets.position; q.z = this.goal; q.x = this.lane(q.z, 0.95) - this.off(q.z); this.pets.rotation.y = -Math.PI / 2; }
-  leave() { this.inside = false; this.petWait = 0; this.pets.position.copy(this.petHome); this.pets.rotation.y = Math.PI; }
-  settle(sim) { this.measure(sim); const p = this.trolley.position; if (this.goal === null) { p.copy(this.home); this.leave(); return; } p.z = this.goal; p.x = this.off(p.z) - this.lane(p.z, REAR); this.enter(); } // after loading: everything is already where it should be
+  leave() { this.inside = false; this.petWait = 0; this.pets.position.copy(this.petHome); this.pets.rotation.y = Math.PI; this.deeper = false; this.caseWait = 0; this.cabinet.g.position.copy(this.caseHome); }
+  settle(sim) { this.measure(sim); const p = this.trolley.position; if (this.goal === null) { p.copy(this.home); this.leave(); return; } p.z = this.goal; p.x = this.off(p.z) - this.lane(p.z, REAR); this.enter(); if (this.behind() < -1) this.carry(); } // after loading: everything is already where it should be
 };
 }
