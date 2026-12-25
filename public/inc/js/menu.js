@@ -3,15 +3,23 @@
 const C = globalThis.Coats, $ = id => document.getElementById(id), whole = n => Math.floor(n).toLocaleString('en-US');
 const MADE_BY = ''; // your name or studio. It appears first in the credits once you fill it in.
 const h = (tag, o = {}, ...kids) => { const { on, data, ...rest } = o, e = document.createElement(tag); for (const [k, v] of Object.entries(rest)) if (v !== undefined && v !== false) k in e && typeof v !== 'string' ? (e[k] = v) : e.setAttribute(k === 'cls' ? 'class' : k, v === true ? '' : v); for (const [k, f] of Object.entries(on ?? {})) e.addEventListener(k, f); e.append(...kids.flat().filter(k => k !== null && k !== undefined && k !== false)); return e; };
-const hover = e => { if ((e.movementX || e.movementY) && document.activeElement !== e.currentTarget) e.currentTarget.focus({ preventScroll: true }); }; // only when the mouse really moves, so a menu opening under it does not count
+const hover = e => { if (e.pointerType !== 'touch' && (e.movementX || e.movementY) && document.activeElement !== e.currentTarget) e.currentTarget.focus({ preventScroll: true }); }; // only when the mouse really moves, so a menu opening under it does not count
 const clock = s => `${s / 3600 | 0}h ${String((s / 60 | 0) % 60).padStart(2, '0')}m`, many = (n, one, more) => `${whole(n)} ${Math.floor(n) === 1 ? one : more}`;
 
 C.Menu = class Menu {
   // act: resume, start, title, quit, sound (a function that plays a named noise)
   constructor({ sim, settings, feats, act }) {
     Object.assign(this, { sim, settings, feats, act, box: $('menu'), stack: [], kind: 'title', tab: 0 });
+    if (C.touch) this.slide();
     addEventListener('keydown', e => { if (this.box.hidden) return; if (this.capture) { e.preventDefault(); e.stopImmediatePropagation(); if (e.code !== 'Escape' && !/^F\d+$/.test(e.code)) this.settings.set(this.capture, e.code); this.capture = null; this.act.sound('select'); return this.show('settings', true); }
       const k = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.code]; if (k) { e.preventDefault(); return this.nav(...k); } if (e.code === 'Enter' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.press(); } if ((e.code === 'Escape' || e.code === 'Backspace') && !e.repeat) { e.preventDefault(); this.back(); } if (e.code === 'KeyQ') this.turn(-1); if (e.code === 'KeyE') this.turn(1); });
+  }
+  // On its side, a browser does not know which way to scroll. So then the finger does it here.
+  slide() {
+    let hold = null, glide = 0; const { box } = this, room = e => e && e.scrollHeight > e.clientHeight + 1, end = e => { if (hold?.id !== e.pointerId) return; const { on, v, far } = hold; hold = null; if (!far) return; glide = v; const roll = () => { if (hold || Math.abs(glide) < 0.3 || !on.isConnected) return; on.scrollTop -= glide; glide *= 0.94; requestAnimationFrame(roll); }; roll(); };
+    box.addEventListener('pointerdown', e => { glide = 0; if (!C.screen.turned || e.target.closest('.track-bar')) return; const list = e.target.closest('.scroll'); hold = { id: e.pointerId, on: room(list) ? list : box, y: C.screen.at(e)[1], v: 0, far: false }; });
+    box.addEventListener('pointermove', e => { if (hold?.id !== e.pointerId) return; const y = C.screen.at(e)[1], d = y - hold.y; if (!hold.far && Math.abs(d) < 8) return; if (!hold.far) this.slid = true; hold.far = true; hold.y = y; hold.v = hold.v * 0.5 + d * 0.5; hold.on.scrollTop -= d; });
+    box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end); box.addEventListener('pointerdown', () => { this.slid = false; }, true); box.addEventListener('click', e => { if (this.slid && e.detail) { e.stopPropagation(); e.preventDefault(); } this.slid = false; }, true); // letting go at the end of a slide presses nothing
   }
   open(kind) { this.since = performance.now(); this.kind = kind; this.stack = []; this.box.hidden = false; this.box.className = kind; this.show('home'); }
   close() { this.box.hidden = true; this.capture = null; this.box.replaceChildren(); }
@@ -24,8 +32,8 @@ C.Menu = class Menu {
   spot() { return Math.max(0, this.items().indexOf(document.activeElement)); }
   nav(x, y) {
     const list = this.items(), now = document.activeElement; if (!list.includes(now)) return list[0]?.focus(); if (x && now.adjust) { now.adjust(x); return; } if (y && now.classList.contains('scroll') && (y > 0 ? now.scrollTop + now.clientHeight < now.scrollHeight - 2 : now.scrollTop > 0)) { now.scrollBy(0, y * 70); return; }
-    const a = now.getBoundingClientRect(), mid = r => [r.left + r.width / 2, r.top + r.height / 2], [ax, ay] = mid(a); let best = null, score = Infinity;
-    for (const e of list) { if (e === now) continue; const r = e.getBoundingClientRect(), [bx, by] = mid(r), along = x ? (bx - ax) * x : (by - ay) * y, side = x ? Math.max(0, Math.abs(by - ay) - (a.height + r.height) / 2 + 4) : Math.max(0, Math.max(r.left - a.right, a.left - r.right)) + Math.abs(r.left - a.left) * 0.05; if (along < 4) continue; const q = along + side * 6; if (x && side > 6) continue; if (q < score) { score = q; best = e; } }
+    const a = C.screen.box(now), mid = r => [r.left + r.width / 2, r.top + r.height / 2], [ax, ay] = mid(a); let best = null, score = Infinity;
+    for (const e of list) { if (e === now) continue; const r = C.screen.box(e), [bx, by] = mid(r), along = x ? (bx - ax) * x : (by - ay) * y, side = x ? Math.max(0, Math.abs(by - ay) - (a.height + r.height) / 2 + 4) : Math.max(0, Math.max(r.left - a.right, a.left - r.right)) + Math.abs(r.left - a.left) * 0.05; if (along < 4) continue; const q = along + side * 6; if (x && side > 6) continue; if (q < score) { score = q; best = e; } }
     best ??= y > 0 && this.name === 'home' ? list[0] : y < 0 && this.name === 'home' ? list.at(-1) : null; if (best) { best.focus({ preventScroll: true }); best.scrollIntoView({ block: 'nearest' }); this.act.sound('move'); }
   }
   press() { const e = document.activeElement; if (this.items().includes(e)) e.click(); }
@@ -47,7 +55,7 @@ C.Menu = class Menu {
       pause ? this.button('to-title', 'Main menu', () => this.act.title()) : this.button('to-credits', 'Credits', go('credits')), (globalThis.desktop || null) && this.button('quit', 'Quit', () => this.act.quit()));
     if (done && !pause) return [this.head('You got the job'), h('p', { cls: 'lead' }, 'Position: painter. Your first job is a wall. It needs one million coats of paint. Gary would help, but Gary has a small cafe now.'), this.totals(), list];
     if (pause) return [this.head('Paused'), list, this.totals()];
-    return [h('h1', { cls: 'art' }, this.logo()), s.shifts && !begun ? h('p', { cls: 'lead' }, `Shift ${s.shifts + 1}. You painted it back, all of it, by yourself. Now take it off again.`) : null, list, h('p', { cls: 'touch' }, 'This one needs a mouse and keyboard, or a controller.'), h('p', { cls: 'version' }, `Version ${C.VERSION}`)].filter(Boolean);
+    return [h('h1', { cls: 'art' }, this.logo()), s.shifts && !begun ? h('p', { cls: 'lead' }, `Shift ${s.shifts + 1}. You painted it back, all of it, by yourself. Now take it off again.`) : null, list, h('p', { cls: 'version' }, `Version ${C.VERSION}`)].filter(Boolean);
   }
   sureScreen() { return [this.head('Start again?'), h('p', { cls: 'lead' }, 'This puts every coat back. Your tools, money and things found go too. Achievements stay.'), h('nav', { cls: 'list' }, this.button('no', 'Leave the wall alone', () => this.back()), this.button('yes', 'Yes, repaint the wall', () => this.act.start()))]; }
   foundScreen() {
@@ -77,7 +85,7 @@ C.Menu = class Menu {
     if (r.type === 'choice') { const at = () => r.options.findIndex(o => o[0] === S.v[r.id]), draw = () => { val.textContent = r.options[at()][1]; e.setAttribute('aria-valuenow', at()); e.setAttribute('aria-valuemin', 0); e.setAttribute('aria-valuemax', r.options.length - 1); e.setAttribute('aria-valuetext', val.textContent); }; const step = x => { const n = r.options.length; S.set(r.id, r.options[(at() + x + n) % n][0]); draw(); this.act.sound('move'); }; ctl.append(h('b', { 'aria-hidden': 'true', on: { click: ev => { ev.stopPropagation(); step(-1); } } }, '‹'), val, h('b', { 'aria-hidden': 'true', on: { click: ev => { ev.stopPropagation(); step(1); } } }, '›')); e.adjust = step; e.addEventListener('click', () => step(1)); e.redraw = draw; draw(); return e; }
     let v = S.v[r.id]; const fill = h('i'), track = h('span', { cls: 'track-bar' }, fill), draw = () => { fill.style.width = `${(v - r.min) / (r.max - r.min) * 100}%`; val.textContent = r.show(v); e.setAttribute('aria-valuemin', r.min); e.setAttribute('aria-valuemax', r.max); e.setAttribute('aria-valuenow', v); e.setAttribute('aria-valuetext', val.textContent); }; ctl.append(track, val);
     const put = x => { x = Math.min(r.max, Math.max(r.min, Math.round(x / r.step) * r.step)); x = +x.toFixed(4); if (x === v) return; v = x; draw(); if (!r.joke) { S.set(r.id, v); this.act.sound('move', r.id); return; } this.joke(r, () => v, n => { v = n; draw(); }); };
-    e.adjust = x => put(v + x * r.step * (r.joke ? 3 : 1)); e.redraw = () => { v = S.v[r.id]; draw(); }; const from = ev => { const b = track.getBoundingClientRect(); put(r.min + (ev.clientX - b.left) / b.width * (r.max - r.min)); };
+    e.adjust = x => put(v + x * r.step * (r.joke ? 3 : 1)); e.redraw = () => { v = S.v[r.id]; draw(); }; const from = ev => { const b = C.screen.box(track); put(r.min + (C.screen.at(ev)[0] - b.left) / b.width * (r.max - r.min)); };
     track.addEventListener('pointerdown', ev => { this.drag = true; try { track.setPointerCapture(ev.pointerId); } catch { /* not a real pointer */ } from(ev); }); track.addEventListener('pointermove', ev => { if (this.drag && ev.buttons) from(ev); }); for (const n of ['pointerup', 'pointercancel']) track.addEventListener(n, () => { this.drag = false; }); draw(); return e;
   }
   // Two settings that will not stay where you put them.

@@ -27,7 +27,7 @@ C.Sound = class Sound {
   ready = tape('shots'); last = {};
   prepare(...names) { this.keep = true; return Promise.all([this.ready, ...names.map(tape)]); } // for the trailer: read these now, and never put one away
   start() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {}); return; }
+    if (this.ctx) { if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {}); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; const ctx = this.ctx = new A(), gain = v => { const g = ctx.createGain(); g.gain.value = v; return g; }, filter = (type, f) => { const n = ctx.createBiquadFilter(); n.type = type; n.frequency.value = f; n.Q.value = 0.5; return n; };
     this.bed = this.song = this.ripping = this.creaking = null; this.on = undefined; this.tired = 0; this.last = {}; this.then = ctx.currentTime;
     // The last thing before the speakers catches pile-ups, so a big moment is big and never cracks. The browser turns this effect up by itself, and 0.9 turns it back down.

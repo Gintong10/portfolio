@@ -19,9 +19,10 @@ const dead = v => { const a = Math.abs(v); return a < 0.16 ? 0 : Math.sign(v) * 
 C.Input = class Input {
   keys = new Set(); pad = false; move = [0, 0]; turn = [0, 0]; was = []; held = null; wait = 0;
   constructor(settings) { this.s = settings.v; addEventListener('keydown', e => { this.pad = false; if (!e.repeat) this.keys.add(e.code); }); addEventListener('keyup', e => this.keys.delete(e.code)); addEventListener('blur', () => this.clear()); addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) this.pad = false; }); addEventListener('gamepaddisconnected', () => { if (this.pad) this.onLost?.(); this.pad = false; this.move = [0, 0]; this.turn = [0, 0]; }); }
-  clear() { this.keys.clear(); }
+  thumb = new Set(); // what the buttons on a phone hold down
+  clear() { this.keys.clear(); this.thumb.clear(); }
   is(code, id) { return this.s[`key.${id}`] === code || (ALSO[id] === code && !Object.keys(this.s).some(k => k.startsWith('key.') && this.s[k] === code)); }
-  down(id) { return this.keys.has(this.s[`key.${id}`]) || (this.run && id === 'run') || (ALSO[id] && [...this.keys].some(k => this.is(k, id))); }
+  down(id) { return this.thumb.has(id) || this.keys.has(this.s[`key.${id}`]) || (this.run && id === 'run') || (ALSO[id] && [...this.keys].some(k => this.is(k, id))); }
   poll(dt, playing) { // press(name) and lift(name) for buttons, nav(x, y) in the menu
     let p = null; for (const q of navigator.getGamepads?.() ?? []) if (q?.connected && q.axes.length >= 4 && q.buttons.length >= 10) { p = q; break; } this.now = p; if (!p) { this.run = false; return; }
     const on = p.buttons.map(b => b.pressed || b.value > 0.45), ax = [0, 1, 2, 3].map(i => dead(p.axes[i] ?? 0)); if (on.some(Boolean) || ax.some(Boolean)) this.pad = true;
@@ -31,6 +32,7 @@ C.Input = class Input {
     if (playing) { this.held = null; return; } const x = (on[15] || ax[0] > 0.5 ? 1 : 0) - (on[14] || ax[0] < -0.5 ? 1 : 0), y = (on[13] || ax[1] > 0.5 ? 1 : 0) - (on[12] || ax[1] < -0.5 ? 1 : 0), k = `${x},${y}`;
     if (!x && !y) this.held = null; else if (this.held !== k) { this.held = k; this.wait = 0.38; this.onNav?.(x, x ? 0 : y); } else if ((this.wait -= dt) < 0) { this.wait = 0.085; this.onNav?.(x, x ? 0 : y); }
   }
-  shake(strong, weak, ms) { const r = this.s.rumble; if (this.pad && r && this.now?.vibrationActuator) this.now.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong * r), weakMagnitude: Math.min(1, weak * r) })?.catch?.(() => {}); }
+  shake(strong, weak, ms) { const r = this.s.rumble; if (C.touch && !this.pad && strong >= 0.45 && ms >= 160 && this.s.buzz && navigator.vibrate) { const t = performance.now(); if (t - (this.buzzed ?? -9e3) > 1500) { this.buzzed = t; navigator.vibrate(Math.min(45, 8 + strong * ms * 0.12)); } } // a phone only shakes for the big moments
+    if (this.pad && r && this.now?.vibrationActuator) this.now.vibrationActuator.playEffect?.('dual-rumble', { duration: ms, strongMagnitude: Math.min(1, strong * r), weakMagnitude: Math.min(1, weak * r) })?.catch?.(() => {}); }
 };
 }

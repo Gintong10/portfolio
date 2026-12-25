@@ -4,15 +4,24 @@
 const C = (globalThis.Coats ??= {}), $ = id => document.getElementById(id);
 C.VERSION = '1.0.0';
 C.quick = /[?&]quick/.test(location.search); // for tests: do not hold the screen up
+// Phones and tablets get the same game with thumbs instead of a mouse: see touch.js. What counts is what the main pointer is, so a laptop that happens to have a touch screen keeps its mouse. Some phones with a pen say they have a mouse, so their name is asked as well. ?mobile=1 and ?mobile=0 decide it by hand.
+{ const ask = /[?&]mobile=?([01]?)/.exec(location.search), name = navigator.userAgent; C.droid = /Android/.test(name); C.apple = /iPhone|iPad|iPod/.test(name) || (/Mac/.test(name) && navigator.maxTouchPoints > 1);
+  C.touch = !globalThis.desktop && (ask ? ask[1] !== '0' : navigator.maxTouchPoints > 0 && (matchMedia('(pointer: coarse)').matches || C.droid || C.apple)); document.documentElement.classList.toggle('touch', C.touch); }
+// How much room there is. On a phone the game is always wider than it is high. Held upright, it lies on its side with the top of the phone at its left end, so you turn the phone, and it does not matter whether the phone would have turned the page by itself. Everything asks here instead of the window, because on its side nothing is where the window says.
+C.screen = { w: innerWidth, h: innerHeight, turned: false,
+  read() { const a = innerWidth, b = innerHeight, side = this.turned = C.touch && a < b; this.w = side ? b : a; this.h = side ? a : b; if (!C.touch) return; const page = document.documentElement; page.classList.toggle('turned', side); page.classList.toggle('low', this.h < 560); for (const [k, v] of [['--w', this.w], ['--h', this.h], ['--vw', this.w / 100], ['--vh', this.h / 100]]) page.style.setProperty(k, `${v}px`); },
+  at(e) { return this.turned ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY]; }, // where a finger is
+  box(e) { const r = e.getBoundingClientRect(); return this.turned ? { left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left, width: r.height, height: r.width } : r; } };
+C.screen.read(); addEventListener('resize', () => C.screen.read());
 // A pinch on a trackpad blows the page up, and then everything at the edges is outside the window. So a pinch does nothing here. If the page is blown up all the same, by a touch screen or from before, the whole game shrinks to the part you can see.
 {
   const view = globalThis.visualViewport, blown = () => !!view && view.scale > 1.01, stop = e => { if ((e.type !== 'wheel' || e.ctrlKey) && !blown()) e.preventDefault(); };
   for (const k of ['wheel', 'gesturestart', 'gesturechange']) addEventListener(k, stop, { passive: false });
   const hold = () => { const page = document.documentElement; Object.assign(document.body.style, blown() ? { position: 'fixed', left: `${view.offsetLeft}px`, top: `${view.offsetTop}px`, width: `${page.clientWidth}px`, height: `${page.clientHeight}px`, transformOrigin: '0 0', transform: `scale(${1 / view.scale})` } : { position: '', left: '', top: '', width: '', height: '', transformOrigin: '', transform: '' }); };
-  if (view) { view.addEventListener('resize', hold); view.addEventListener('scroll', hold); hold(); }
+  if (view && !C.touch) { view.addEventListener('resize', hold); view.addEventListener('scroll', hold); hold(); }
 }
 C.STRATA = ['#e8d9b8', '#d8452e', '#f2a71b', '#1f7f8c', '#2b6fb3', '#7a4fa3', '#e8648f', '#4d8a3a', '#f6e6c4', '#c9541e', '#2a9d9b', '#8c3b22', '#f0c23b', '#33519a', '#b8325a', '#dfe3c8', '#3a6b5a', '#e07a2f'];
-const FILES = ['lib/three.min.js', ...['data', 'story', 'curios', 'covers', 'feats', 'settings', 'input', 'sim', 'lean', 'paint', 'window', 'room', 'decor', 'loot', 'dog', 'tools', 'strips', 'props', 'fx', 'audio', 'menu', 'main'].map(f => `js/${f}.js`)];
+const FILES = ['lib/three.min.js', ...['data', 'story', 'curios', 'covers', 'feats', 'settings', 'input', 'touch', 'sim', 'lean', 'paint', 'window', 'room', 'decor', 'loot', 'dog', 'tools', 'strips', 'props', 'fx', 'audio', 'menu', 'main'].map(f => `js/${f}.js`)];
 const FONTS = ['400 20px Barlow', '500 20px Barlow', '600 20px Barlow', '700 20px Barlow', '500 20px "Barlow Condensed"', '600 20px "Barlow Condensed"', '700 20px "Barlow Condensed"', 'italic 600 20px "Barlow Condensed"', '700 20px Kalam', '400 20px Gelasio', '700 20px Gelasio', 'italic 400 20px Gelasio', '700 20px "Stardos Stencil"'];
 const QUIPS = ['Mixing paint', 'Watching it dry', 'Applying one more coat', 'Dropping the dog on his head', 'Losing some money in the wall', 'Taping horns to the goat', 'Waiting for Dale', 'Dale is not coming', 'Arguing with the goose', 'Giving Gary a phone', 'Taking the phone off Gary', 'Tuning the burps', 'Painting over the smoke alarm', 'Painting over the door', 'Painting over the moth', 'Sharpening a needle with a smaller needle', 'Hiding 36 objects badly', 'Counting to one million', 'Losing count', 'Counting to one million again', 'Asking the snail to stop', 'Opening a window. It is painted shut', 'Forging a job application', 'Emptying the thimble', 'Explaining paint to the dog'].map(q => [Math.random(), q]).sort((a, b) => a[0] - b[0]).map(q => q[1]);
 
@@ -39,7 +48,7 @@ C.drawTunnel = (g, w, h, deep, cx = w * 0.66, cy = h * 0.42, rings = 30) => {
 // ---- the screen itself
 const art = $('load-art'), pen = art.getContext('2d'), began = performance.now(), HOLD = C.quick ? 0 : 2600; let goal = 0, shown = 0, quip = -1, over = false, hurry = false;
 function draw(t) {
-  if (over) return; const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight; if (art.width !== Math.round(w * d) || art.height !== Math.round(h * d)) { art.width = Math.round(w * d); art.height = Math.round(h * d); }
+  if (over) return; const d = Math.min(2, devicePixelRatio || 1), { w, h } = C.screen; if (art.width !== Math.round(w * d) || art.height !== Math.round(h * d)) { art.width = Math.round(w * d); art.height = Math.round(h * d); }
   const ready = C.quick || hurry ? 1 : Math.min(1, (t - began) / HOLD); shown += (Math.min(goal, 0.08 + ready * 0.92) - shown) * (C.quick ? 1 : 0.12); if (goal >= 1 && ready >= 1 && shown > 0.985) shown = 1;
   pen.setTransform(d, 0, 0, d, 0, 0); C.drawTunnel(pen, w, h, shown); const narrow = w < 820, big = Math.min(w * (narrow ? 0.86 : 0.42), h * 0.68), x = w * 0.06;
   const k = pen.createLinearGradient(0, h - 250, 0, h); k.addColorStop(0, 'rgba(18,12,8,0)'); k.addColorStop(0.5, 'rgba(18,12,8,.86)'); k.addColorStop(1, 'rgba(18,12,8,.97)'); pen.fillStyle = k; pen.fillRect(0, h - 250, w, 250);

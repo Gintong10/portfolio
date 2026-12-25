@@ -10,10 +10,10 @@ const pct = v => `${Math.round(v * 100)}%`, yes = { type: 'switch' }, vol = (id,
 // type: choice, slider, switch, key or text. joke: handled in menu.js.
 C.SETTINGS = [
   { tab: 'Display', rows: [
-    { id: 'full', name: 'Fullscreen', ...yes, def: true, only: () => D || document.fullscreenEnabled, note: 'F11 does the same.' },
+    { id: 'full', name: 'Fullscreen', ...yes, def: true, only: () => D || (document.fullscreenEnabled && !(C.touch && C.apple)), note: C.touch ? '' : 'F11 does the same.' },
     { id: 'size', name: 'Window size', type: 'choice', options: [['1280x720', '1280 × 720'], ['1280x800', '1280 × 800'], ['1600x900', '1600 × 900'], ['1920x1080', '1920 × 1080'], ['2560x1440', '2560 × 1440']], def: '1600x900', only: () => D, note: 'Used when the game is not fullscreen.' },
     { id: 'sharp', name: 'Sharpness', type: 'choice', options: [['auto', 'Automatic'], ['0.5', '50%'], ['0.7', '70%'], ['0.85', '85%'], ['1', '100%']], def: 'auto', note: 'Lower is faster. Automatic softens the picture only when the game cannot keep up.' },
-    { id: 'shadows', name: 'Shadows', type: 'choice', options: [['0', 'Off'], ['1024', 'Low'], ['2048', 'Medium'], ['4096', 'High']], def: '2048' },
+    { id: 'shadows', name: 'Shadows', type: 'choice', options: [['0', 'Off'], ['1024', 'Low'], ['2048', 'Medium'], ['4096', 'High']], def: C.touch ? '1024' : '2048' },
     { id: 'flakes', name: 'Flying paint', type: 'choice', options: [['0.35', 'A little'], ['1', 'Normal'], ['4', 'Unreasonable']], def: '1', note: 'Only how it looks. The dog gets the same amount.' },
     { id: 'cap', name: 'Frame rate limit', type: 'choice', options: [['0', 'Match the screen'], ['120', '120'], ['90', '90'], ['60', '60'], ['40', '40'], ['30', '30']], def: '0' },
     { id: 'fov', name: 'Field of view', type: 'slider', min: 50, max: 95, step: 1, def: 66, show: v => `${v}°`, note: 'Measured top to bottom.' },
@@ -23,14 +23,16 @@ C.SETTINGS = [
   { tab: 'Sound', rows: [
     vol('master', 'Everything'), vol('effects', 'Scraping and effects'), vol('dog', 'Dog', 'Barks, burps, snoring and licking.'), vol('music', 'Music', 'The tune, the radio and the menu.', 0.9),
     { id: 'goose', name: 'Goose', type: 'slider', min: 0, max: 1, step: 0.05, def: 1, show: pct, joke: true, note: 'The goose cannot be turned down.' },
-    { id: 'away', name: 'Mute when you are in another window', ...yes, def: true },
+    { id: 'away', name: 'Mute when you are in another window', ...yes, def: true, only: () => !C.touch },
   ] },
   { tab: 'Controls', rows: [
-    { id: 'sens', name: 'Mouse speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
-    { id: 'raw', name: 'Ignore mouse acceleration', ...yes, def: false },
+    { id: 'sens', name: C.touch ? 'Look speed' : 'Mouse speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
+    { id: 'raw', name: 'Ignore mouse acceleration', ...yes, def: false, only: () => !C.touch },
     { id: 'invert', name: 'Invert up and down', ...yes, def: false },
-    { id: 'toggle', name: 'Click once to keep scraping', ...yes, def: false, note: 'Click again to stop. Easier on the hand.' },
-    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['prev', 'Tool before'], ['next', 'Tool after'], ['radio', 'Change the music'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key' })), { id: 'wheel', name: 'Change tool', type: 'text', value: 'Mouse wheel' },
+    { id: 'toggle', name: C.touch ? 'Tap once to keep scraping' : 'Click once to keep scraping', ...yes, def: false, note: `${C.touch ? 'Tap' : 'Click'} again to stop. Easier on the hand.` },
+    { id: 'buzz', name: 'Vibration', ...yes, def: true, only: () => C.touch && !!navigator.vibrate },
+    ...[['Walk', 'Left thumb'], ['Run', 'Push the stick farther'], ['Look and scrape', 'Slide the other thumb'], ['Use, buy, feed', 'Tap it'], ['Rip a corner', 'Take it and pull'], ['Change tool', 'Tap or slide the belt']].map(([name, value], i) => ({ id: `thumb.${i}`, name, type: 'text', value, only: () => C.touch })),
+    ...[['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Walk left'], ['right', 'Walk right'], ['run', 'Run'], ['jump', 'Jump'], ['crouch', 'Crouch'], ['use', 'Use'], ['throw', 'Throw paint stripper'], ['prev', 'Tool before'], ['next', 'Tool after'], ['radio', 'Change the music'], ['pause', 'Pause']].map(([id, name]) => ({ id: `key.${id}`, name, type: 'key', only: () => !C.touch })), { id: 'wheel', name: 'Change tool', type: 'text', value: 'Mouse wheel', only: () => !C.touch },
   ] },
   { tab: 'Controller', rows: [
     { id: 'padSens', name: 'Look speed', type: 'slider', min: 0.2, max: 3, step: 0.1, def: 1, show: v => v.toFixed(1) },
