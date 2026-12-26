@@ -3,8 +3,8 @@
 const C = (globalThis.Coats ??= {}), D = globalThis.desktop, KEYS = { save: 'coats-3d-v1', settings: 'coats-settings-v1', feats: 'coats-feats-v1', broken: 'coats-broken-v1' };
 // read gives every copy there is, newest first.
 C.disk = D ? { read: n => D.read(n), write: (n, t) => D.write(n, t), now: (n, t) => D.writeNow(n, t) } : {
-  read(n) { try { const t = localStorage.getItem(KEYS[n]); return t ? [t] : []; } catch { return []; } },
-  write(n, t) { try { localStorage.setItem(KEYS[n], t); } catch { /* storage can be blocked */ } }, now(n, t) { this.write(n, t); } };
+  read(n) { try { const t = localStorage.getItem((C.shelf ?? '') + KEYS[n]); return t ? [t] : []; } catch { return []; } },
+  write(n, t) { try { localStorage.setItem((C.shelf ?? '') + KEYS[n], t); } catch { /* storage can be blocked */ } }, now(n, t) { this.write(n, t); } };
 
 const pct = v => `${Math.round(v * 100)}%`, yes = { type: 'switch' }, vol = (id, name, note, def = 1) => ({ id, name, note, type: 'slider', min: 0, max: 1, step: 0.05, def, show: pct });
 // type: choice, slider, switch, key or text. joke: handled in menu.js.

@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<base href="/inc/">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Everything in One Million Coats</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="lib/fonts/fonts.css">
+<style>
+:root{--ink:#241a12;--soft:#5f4b36;--card:#fffdf6;--line:#d9c7a6;--peg:#dcae78;--hole:#b98a55;--blue:#2b6fb3;--red:#b8372a;--gold:#ffd23f;color-scheme:light}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%}body{display:grid;grid-template-columns:minmax(0,1fr) 440px;background:#120c08;color:var(--ink);font:500 15px/1.4 Barlow,sans-serif}
+body.alone{grid-template-columns:minmax(0,1fr) 0}
+#game{width:100%;height:100vh;border:0;display:block;background:#120c08}
+#side{position:relative;height:100vh;min-width:0;display:flex;flex-direction:column;background:var(--peg) radial-gradient(circle,var(--hole) 2px,transparent 2.6px) 0 0/18px 18px}
+.alone #side>*:not(#fold){display:none}
+#fold{position:absolute;left:-34px;top:50%;width:34px;height:76px;margin-top:-38px;border:0;border-radius:8px 0 0 8px;background:var(--peg);color:var(--ink);font:700 22px/1 "Barlow Condensed",sans-serif;cursor:pointer}
+header{padding:14px 14px 0;background:var(--card)}
+.gear{display:grid;grid-template-columns:1fr 1fr;border:2px solid var(--blue);border-radius:6px;overflow:hidden}
+.gear button{padding:8px 6px;border:0;background:none;color:var(--blue);font:700 17px/1.15 "Barlow Condensed",sans-serif;cursor:pointer}.gear [aria-pressed=true]{background:var(--blue);color:#fff}
+#help{margin-top:10px}
+[role=tablist]{display:grid;grid-template-columns:repeat(4,1fr);margin-top:12px}
+[role=tab]{padding:8px 2px 9px;border:0;border-bottom:4px solid transparent;background:none;color:var(--soft);font:700 19px/1 "Barlow Condensed",sans-serif;cursor:pointer}[role=tab] small{font:600 14px/1 "Barlow Condensed",sans-serif;opacity:.8;font-variant-numeric:tabular-nums}
+[role=tab][aria-selected=true]{color:var(--ink);border-color:var(--red)}
+[role=tabpanel]{flex:1;overflow-y:auto;padding:14px;scrollbar-color:var(--hole) transparent}
+h2{margin:22px 0 10px;width:max-content;padding:4px 14px 5px 10px;background:var(--blue);color:#fff;font:700 19px/1.1 "Barlow Condensed",sans-serif;clip-path:polygon(0 0,100% 0,calc(100% - 7px) 100%,0 100%)}h2:first-child{margin-top:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.card{min-width:0;background:var(--card);border-radius:4px;box-shadow:0 2px 0 #0003;overflow:hidden}.now{outline:4px solid var(--red)}
+.card h3{margin:0;font:700 19px/1.1 "Barlow Condensed",sans-serif}.card p{margin:2px 0 0;color:var(--soft);font-size:13px;line-height:1.3}
+.wall canvas{display:block;width:100%;aspect-ratio:16/10;background:var(--line)}.wall .say{padding:8px 10px}
+.go{display:flex;border-top:1px solid var(--line)}.go button{flex:1;padding:9px 2px;border:0;border-right:1px solid var(--line);background:none;color:var(--blue);font:700 16px/1 "Barlow Condensed",sans-serif;cursor:pointer}.go button:last-child{border:0}
+.wall details{padding:0 10px 9px}.wall li{display:flex;gap:7px;align-items:center;font-size:13px}.wall i{flex:none;width:15px;height:15px;border-radius:3px;box-shadow:inset 0 0 0 1px #0003}
+summary{color:var(--blue);font-size:13px;font-weight:600;cursor:pointer}ul{margin:6px 0 0;padding:0;list-style:none}
+.tool{display:block;width:100%;padding:8px;border:0;color:inherit;font:inherit;text-align:center;cursor:pointer}.tool canvas{display:block;width:84px;height:84px;margin:0 auto 4px}.tool h3{font-size:17px}.tool p{font-variant-numeric:tabular-nums}.tool q{display:block;margin-top:3px;font-size:12.5px;line-height:1.25;font-style:italic;color:var(--soft);quotes:none}
+.up{margin-bottom:10px;padding:10px 12px 11px;border-left:8px solid var(--c)}.up header{display:flex;justify-content:space-between;gap:10px;align-items:baseline;padding:0;background:none}.up header b{font:700 19px/1.1 "Barlow Condensed",sans-serif;text-align:right}
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.steps button{min-width:30px;height:30px;padding:0 4px;border:1px solid var(--line);border-radius:4px;background:#fff;color:var(--ink);font:600 15px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;cursor:pointer}.steps .on{background:#f3d9a4;border-color:#c79b4e}.steps [aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+table{width:100%;margin-top:6px;border-collapse:collapse;font-size:13px;line-height:1.3}td{padding:4px 8px 4px 0;border-top:1px solid var(--line);vertical-align:top;font-variant-numeric:tabular-nums}td:last-child{padding-right:0}
+.text{display:block;width:100%;margin-bottom:8px;padding:9px 12px 10px;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.text span{display:flex;justify-content:space-between;gap:10px;color:var(--soft);font-size:13px;font-weight:600}
+.line{display:flex;gap:11px;align-items:center;margin-bottom:8px;padding:9px 12px}.line canvas,.line img{flex:none;width:52px;height:52px;border-radius:4px}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:12px;padding:9px 12px}.act{padding:8px 14px;border:0;border-radius:4px;background:var(--blue);color:#fff;font:700 17px/1 "Barlow Condensed",sans-serif;cursor:pointer}label{display:flex;gap:7px;align-items:center;cursor:pointer}input{accent-color:var(--blue);width:17px;height:17px;margin:0}
+button:hover{filter:brightness(.95)}button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:-3px;box-shadow:inset 0 0 0 5px var(--ink)}
+#wait{padding:18px 14px}
+@media(max-width:900px){body,body.alone{display:block;height:auto}#game{height:56vw}#side{height:auto;min-height:44vw}#fold{display:none}.alone #side>*{display:flex}[role=tabpanel]{overflow:visible}}
+</style>
+</head>
+<body>
+<iframe id="game" title="The game" allow="autoplay; fullscreen; gamepad"></iframe>
+<aside id="side" aria-label="Everything in the game">
+  <button id="fold" type="button" aria-expanded="true" aria-label="Hide the lists">&rsaquo;</button>
+  <header>
+    <div class="gear" role="group" aria-label="What you own"><button type="button" id="all" aria-pressed="true">Own everything</button><button type="button" id="then" aria-pressed="false">Own what you would by then</button></div>
+    <label id="help"><input type="checkbox">Let the bots and pets scrape too</label>
+    <div role="tablist"></div>
+  </header>
+  <p id="wait">Loading the game</p>
+</aside>
+<script>
+// The lists are read from the running game, so they are never out of date. This page only pulls the strings that the game leaves out for the browser console.
+{
+const $ = id => document.getElementById(id), KEEP = 'coats-look-v1', frame = $('game'); let W, C, coats, sim, gear, free = false, queue = [], bots = [], idle = true, sentAt = 0; // free: texts also arrive by themselves. idle: the helpers walk about but take nothing off, because eight bots as strong as the best tool eat a new wall in a second
+const el = (tag, o = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(o)) k in e && k !== 'style' ? (e[k] = v) : e.setAttribute(k, v); e.append(...kids.filter(k => k !== null && k !== undefined)); return e; };
+const press = (label, f, o = {}) => el('button', { type: 'button', textContent: label, onclick: e => { f(); if (e.detail) W.focus(); }, ...o }); // after a click the keys go to the game again
+const later = []; const pump = () => { const f = later.shift(); if (f) f(); if (later.length) requestAnimationFrame(pump); }, soon = f => { if (later.push(f) === 1) requestAnimationFrame(pump); }; // pictures, one a frame
+
+// ---- the strings
+let mayLock = true; // clicking in a list must not swallow the mouse. Clicking in the game does
+function wake() { coats.sound.start(); mayLock = false; try { coats.play(); } finally { mayLock = true; } }
+function level(u, n) {
+  const was = sim.levels[u.id]; sim.levels[u.id] = n; if (u.id === 'bucket') sim.bucket = Math.min(sim.bucket, sim.capacity);
+  if (n < was) { if (['dogs', 'goat', 'dale', 'termites'].includes(u.id)) coats.props.clear(); if (u.id === 'crew') { sim.crew.length = Math.min(sim.crew.length, n); bots.slice(n).forEach(b => { b.visible = false; }); } if (u.id === 'snail') { sim.snails.length = Math.min(sim.snails.length, n); coats.props.snails.slice(n).forEach(b => { b.visible = false; }); } if (u.id === 'pecker') { sim.peckers.length = Math.min(sim.peckers.length, n); coats.props.birds.slice(n).forEach(b => { b.visible = false; }); } }
+}
+function hold(i) { sim.best = Math.max(sim.best, i); if (sim.phase === 'end') sim.take(i); else coats.change(i - sim.tool); }
+function own(k) { // k: what a player has on reaching that wall. Nothing: all of it
+  const g = k === undefined ? null : gear[k]; for (const u of C.UPGRADES) level(u, g ? g.levels[u.id] ?? 0 : u.max); sim.money = g ? g.money : 1e15; sim.curios = g ? [...g.curios] : C.CURIOS.map(q => q.id);
+  if (g) { const i = C.TOOLS.findIndex(t => t.id === g.tool); sim.best = i; if (sim.tool !== i) { sim.tool = Math.min(sim.tool, i); hold(i); } } else sim.best = C.TOOLS.length - 1;
+}
+let mode = 'all';
+function go(k, part) {
+  wake(); coats.strips.clear(); coats.loot.clear(); coats.fx.clear(); sim.spots = []; sim.signed = false; sim.ink = []; const f = coats.paint.covers[C.ERAS.length]; if (f) { f.t.dispose(); delete coats.paint.covers[C.ERAS.length]; }
+  coats.jump(k); own(mode === 'then' ? k : undefined); sim.bucket = 0;
+  if (part) { const d = sim.start + (sim.floor - sim.start) * (part === 'half' ? 0.5 : 0.99); // the last coats fall off in front of you, so you end up close to what is underneath
+     sim.depth.fill(d); sim.sum = d * sim.depth.length; sim.loot = sim.loot.filter(l => l.d > d); sim.dirty = true; }
+  coats.me.yaw = coats.me.pitch = 0; coats.arrive(); if (part === 'end') coats.skip();
+}
+function send(...list) { wake(); queue = list; ring(); }
+function ring() { sentAt = performance.now(); coats.phone(60); sim.sent = [...new Set(sim.sent)]; }
+
+// ---- the lists
+const TABS = {
+  Walls: [() => C.ERAS.length, box => {
+    const grid = el('div', { className: 'two' }); C.ERAS.forEach((e, i) => { const pic = el('canvas', { width: 384, height: 240 }), from = i ? C.ERAS[i - 1].end : 0; soon(() => pic.getContext('2d').drawImage(C.drawCover(i, 0.4), 0, 0, 384, 240));
+      grid.append(el('section', { className: 'card wall', id: `wall-${i}` }, pic, el('div', { className: 'say' }, el('h3', { textContent: e.name }), el('p', { textContent: `${e.year}. ${from.toLocaleString('en-US')} to ${e.end.toLocaleString('en-US')} coats, ${e.z0 < 1 ? e.z0.toFixed(2) : e.z0.toFixed(0)} m in` })),
+        el('details', {}, el('summary', { textContent: `${e.paints.length} paints` }), el('ul', {}, ...e.paints.map(p => el('li', {}, el('i', { style: `background:${p[0]}` }), p[1])))),
+        el('div', { className: 'go' }, press('Start', () => go(i)), press('Halfway', () => go(i, 'half')), press('Finish', () => go(i, 'end'), { title: 'Takes off the rest and shows what is underneath' })))); });
+    const pic = el('canvas', { width: 384, height: 240 }), n = C.ERAS.length; soon(() => pic.getContext('2d').drawImage(C.drawCover(n, 0.4), 0, 0, 384, 240)); grid.append(el('section', { className: 'card wall', id: `wall-${n}` }, pic, el('div', { className: 'say' }, el('h3', { textContent: C.FINAL.name }), el('p', { textContent: `${C.FINAL.year}. Hold the mouse to sign it` })), el('div', { className: 'go' }, press('Go to the end', () => go(n - 1, 'end')))));
+    box.append(grid); }],
+  Tools: [() => C.TOOLS.length, box => { const grid = el('div', { className: 'three' }); C.TOOLS.forEach((t, i) => { const pic = el('canvas', { width: 168, height: 168 }); soon(() => pic.getContext('2d').drawImage(coats.hands.shot(coats.gl, i, 168), 0, 0));
+      const b = press('', () => { wake(); hold(i); }, { className: 'card tool', id: `tool-${i}` }); b.append(pic, el('h3', { textContent: t.name }), el('p', { textContent: `${C.power(C.needles(i))} ${i ? 'needles' : 'needle'}` }), el('p', { textContent: t.cost ? C.money(t.cost) : 'Free' }), ...(t.blurb ? [el('q', { textContent: t.blurb })] : [])); grid.append(b); }); box.append(grid); }],
+  Upgrades: [() => C.UPGRADES.length, box => {
+    for (const [title, pet] of [['At the shop', 0], ['At the pet shop', 1]]) { box.append(el('h2', { textContent: title })); for (const u of C.UPGRADES.filter(u => !!u.pet === !!pet)) {
+      const name = l => u.title?.(u.id === 'bucket' ? l : Math.max(1, l)) ?? u.name, label = u.label.call ? u.label() : u.label, steps = Array.from({ length: u.max + 1 }, (_, l) => press(l, () => { wake(); level(u, l); }, { 'aria-label': `${name(l)}, level ${l}` }));
+      const card = el('section', { className: 'card up', style: `--c:${u.colour}` }, el('header', {}, el('h3'), el('b')), el('p', { textContent: label }), el('div', { className: 'steps' }, ...steps),
+        el('details', {}, el('summary', { textContent: u.max === 1 ? 'The card' : `All ${u.max} cards` }), el('table', {}, el('tbody', {}, ...Array.from({ length: u.max }, (_, l) => el('tr', {}, ...[l + 1, u.title ? name(l + 1) : u.at(l + 1, sim), C.money(u.price(l)), u.say[l % u.say.length]].map(v => el('td', { textContent: v }))))))));
+      card.show = () => { const l = sim.levels[u.id], at = u.at(l, sim), key = `${l} ${at}`; if (card.key === key) return; card.key = key; card.querySelector('h3').textContent = name(l); card.querySelector('b').textContent = at; steps.forEach((b, i) => { b.setAttribute('aria-pressed', i === l); b.classList.toggle('on', i < l); }); }; shown.push(card.show); box.append(card); } } }],
+  Texts: [() => C.TEXTS.length, box => {
+    const own = el('input', { type: 'checkbox', onchange: () => { free = own.checked; } }), when = m => { if (m.c !== undefined) return `${m.c.toLocaleString('en-US')} coats`; const t = C.TOOLS.find(t => t.id === m.on), u = C.UPGRADES.find(u => u.id === m.on); return t ? t.name : u ? `${u.name} ${m.n}` : `${{ fed: 'Dog fed', pets: 'Dog patted', rips: 'Strips ripped', huge: 'Huge bills found' }[m.on] ?? m.on}: ${m.n}`; };
+    box.append(el('div', { className: 'card row' }, press('Send them all', () => send(...C.TEXTS.map((_, i) => i)), { className: 'act' }), press('Stop', () => { queue = []; }, { className: 'act' }), el('label', {}, own, 'Let them arrive by themselves too')));
+    box.append(el('h2', { textContent: 'On the phone' })); C.TEXTS.map((m, i) => [m, i]).sort(([a], [b]) => (a.c ?? 1e9) - (b.c ?? 1e9)).forEach(([m, i]) => { const b = press('', () => send(i), { className: 'card text' }); b.append(el('span', {}, el('b', { textContent: m.from }), when(m)), m.t); box.append(b); });
+    const line = (pic, a, b) => el('div', { className: 'card line' }, pic, el('div', {}, el('h3', { textContent: a }), el('p', { textContent: b })));
+    box.append(el('h2', { textContent: 'When a wall is done' }), ...C.NOTES.map(n => line(null, n[0], n[1])));
+    box.append(el('h2', { textContent: `${C.CURIOS.length} lost objects` })); for (const q of C.CURIOS) { const pic = el('canvas', { width: 104, height: 104 }); soon(() => { const a = C.curioCanvas(q.id); pic.getContext('2d').drawImage(a, 0, 0, 104, 104); }); box.append(line(pic, q.name, q.line)); }
+    box.append(el('h2', { textContent: `${C.FEATS.length} achievements` })); for (const f of C.FEATS) { const b = press('', () => { wake(); coats.feats.onNew(f); }, { className: 'card text' }); b.append(el('div', { className: 'line', style: 'margin:0;padding:0' }, el('img', { src: `img/feats/${f.id}.jpg`, alt: '', loading: 'lazy' }), el('div', {}, el('h3', { textContent: f.name }), el('p', { textContent: f.text })))); box.append(b); } }],
+};
+const shown = [], panels = {};
+function open(name) { for (const t of document.querySelectorAll('[role=tab]')) { const on = t.dataset.name === name; t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1; panels[t.dataset.name].hidden = !on; } if (!panels[name].childElementCount) TABS[name][1](panels[name]); keep({ tab: name }); look(); }
+const kept = (() => { try { return JSON.parse(localStorage.getItem(KEEP)) ?? {}; } catch { return {}; } })(), keep = o => { Object.assign(kept, o); try { localStorage.setItem(KEEP, JSON.stringify(kept)); } catch { /* storage can be blocked */ } };
+function owned(m) { mode = m; idle = m === 'all'; $('help').firstChild.checked = !idle; keep({ mode: m }); $('all').setAttribute('aria-pressed', m === 'all'); $('then').setAttribute('aria-pressed', m === 'then'); }
+let was = ''; // what is lit up: where you are, and what you hold
+function look() { const at = `wall-${sim.phase === 'end' ? C.ERAS.length : sim.era}`, tool = `tool-${sim.tool}`, all = `${at} ${tool} ${document.querySelectorAll('.wall,.tool').length}`; if (all !== was) { was = all; for (const e of document.querySelectorAll('.wall,.tool')) e.classList.toggle('now', e.id === at || e.id === tool); } if (!panels.Upgrades.hidden) shown.forEach(f => f()); if (queue.length && performance.now() - sentAt > 3000) ring(); }
+
+$('fold').onclick = () => { const on = document.body.classList.toggle('alone'); $('fold').textContent = on ? '\u2039' : '\u203a'; $('fold').setAttribute('aria-expanded', !on); $('fold').setAttribute('aria-label', on ? 'Show the lists' : 'Hide the lists'); };
+$('help').firstChild.onchange = e => { idle = !e.target.checked; }; $('all').onclick = () => { owned('all'); wake(); own(); }; $('then').onclick = () => { owned('then'); wake(); own(sim.era); };
+
+(async () => {
+  gear = await (await fetch(location.pathname.startsWith('/inctest') ? '/inctest/gear.json' : 'tools/gear.json')).json(); const first = !localStorage.getItem('test-coats-3d-v1');
+  localStorage.setItem('test-coats-feats-v1', localStorage.getItem('test-coats-feats-v1') ?? '[]'); frame.src = new URL('index.html?quick&test', document.baseURI); await new Promise(r => { const t = setInterval(() => { W = frame.contentWindow; if (W.coats?.sim && !W.document.getElementById('load')) { clearInterval(t); r(); } }, 60); });
+  ({ Coats: C, coats } = W); sim = coats.sim; C.FEATS.forEach(f => coats.feats.got.add(f.id)); // so that owning everything does not set off thirty fanfares
+  const view = W.document.getElementById('view'), lock = view.requestPointerLock.bind(view); view.requestPointerLock = (...a) => (mayLock ? lock(...a) : Promise.resolve()); W.addEventListener('pointerdown', () => coats.sound.start(), { capture: true, once: true });
+  const P = Object.getPrototypeOf(sim); let rest = false; for (const k of ['help', 'layer']) { const { get } = Object.getOwnPropertyDescriptor(P, k); Object.defineProperty(sim, k, { get() { return rest ? 0 : get.call(this); } }); } for (const k of ['moveCrew', 'crawl', 'helpers']) { const f = P[k]; sim[k] = function (dt) { rest = idle; try { return f.call(this, dt); } finally { rest = false; } }; }
+  const due = C.dueText, make = C.makeBot; C.dueText = s => queue.shift() ?? (free ? due(s) : -1); C.makeBot = (...a) => { const b = make(...a); bots.push(b); return b; };
+  $('wait').remove(); const tabs = document.querySelector('[role=tablist]'); for (const [name, [count]] of Object.entries(TABS)) { const t = el('button', { type: 'button', role: 'tab', id: `tab-${name}`, 'aria-controls': `list-${name}`, onclick: () => open(name) }, `${name} `, el('small', { textContent: count() })); t.dataset.name = name; t.setAttribute('role', 'tab'); tabs.append(t); $('side').append(panels[name] = el('div', { id: `list-${name}`, role: 'tabpanel', 'aria-labelledby': `tab-${name}`, hidden: true })); }
+  tabs.onkeydown = e => { const k = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (!k) return; const all = [...tabs.children], t = all[(all.indexOf(document.activeElement) + k + all.length) % all.length]; t.focus(); open(t.dataset.name); };
+  owned(kept.mode === 'then' ? 'then' : 'all'); if (first) go(0); else wake(); open(TABS[kept.tab] ? kept.tab : 'Walls'); setInterval(look, 250);
+})().catch(e => { console.error(e); $('wait')?.replaceChildren('Something went wrong: ', e.message); });
+}
+</script>
+</body>
+</html>

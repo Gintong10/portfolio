@@ -4,6 +4,7 @@
 const C = (globalThis.Coats ??= {}), $ = id => document.getElementById(id);
 C.VERSION = '1.0.0';
 C.quick = /[?&]quick/.test(location.search); // for tests: do not hold the screen up
+C.shelf = /[?&]test/.test(location.search) ? 'test-' : ''; // the test page lives on the same site as the real game. It gets a shelf of its own, so it never touches anybody's save
 // Phones and tablets get the same game with thumbs instead of a mouse: see touch.js. What counts is what the main pointer is, so a laptop that happens to have a touch screen keeps its mouse. Some phones with a pen say they have a mouse, so their name is asked as well. ?mobile=1 and ?mobile=0 decide it by hand.
 { const ask = /[?&]mobile=?([01]?)/.exec(location.search), name = navigator.userAgent; C.droid = /Android/.test(name); C.apple = /iPhone|iPad|iPod/.test(name) || (/Mac/.test(name) && navigator.maxTouchPoints > 1);
   C.touch = !globalThis.desktop && (ask ? ask[1] !== '0' : navigator.maxTouchPoints > 0 && (matchMedia('(pointer: coarse)').matches || C.droid || C.apple)); document.documentElement.classList.toggle('touch', C.touch); }
